@@ -1,4 +1,3 @@
-
 import { useRouter } from 'expo-router';
 import { onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
@@ -30,8 +29,8 @@ const features = [
   },
   {
     icon: '💼',
-    title: 'Find Jobs',
-    description: 'Explore job opportunities',
+    title: 'Career Opportunities',
+    description: 'Explore jobs, placements and internships',
     color: '#D1FAE5',
   },
   {
@@ -45,6 +44,24 @@ const features = [
     title: 'Interview Prep',
     description: 'Practice for interviews',
     color: '#FCE7F3',
+  },
+  {
+    icon: '🎓',
+    title: 'Placement Preparation',
+    description: 'Prepare for campus placements',
+    color: '#EDE9FE',
+  },
+  {
+    icon: '🏆',
+    title: 'Hackathons & Events',
+    description: 'Discover hackathons and tech events',
+    color: '#FEF3C7',
+  },
+  {
+    icon: '💻',
+    title: 'Coding Practice',
+    description: 'Solve programming questions',
+    color: '#DBEAFE',
   },
   {
     icon: '📈',
@@ -126,10 +143,16 @@ export default function HomeScreen() {
       router.push('/resume-builder');
     } else if (title === 'Learn Skills') {
       router.push('/skill-development');
-    } else if (title === 'Find Jobs') {
-      router.push('/find-jobs');
+    } else if (title === 'Career Opportunities') {
+      router.push('/career-opportunities' as never);
     } else if (title === 'Interview Prep') {
       router.push('/interview-prep');
+    } else if (title === 'Placement Preparation') {
+      router.push('/placement-preparation' as never);
+    } else if (title === 'Hackathons & Events') {
+      router.push('/hackathons-events' as never);
+    } else if (title === 'Coding Practice') {
+      router.push('/coding-practice' as never);
     } else if (title === 'My Progress') {
       router.push('/my-progress');
     } else if (title === 'Job Application Tracker') {
