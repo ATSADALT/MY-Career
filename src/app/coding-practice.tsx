@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+  import { useMemo, useState } from 'react';
 import {
     Alert,
     KeyboardAvoidingView,
@@ -1671,8 +1671,10 @@ const compilerLanguageIds: Record<string, number> = {
 
 export default function CodingPracticeScreen() {
   const [activeSection, setActiveSection] = useState<'Study' | 'Editor'>('Study');
+  const [screen, setScreen] = useState<'courses' | 'chapters' | 'topics' | 'detail'>('courses');
   const [selectedLanguage, setSelectedLanguage] = useState('Python');
   const [selectedLessonIndex, setSelectedLessonIndex] = useState(0);
+  const [selectedTopic, setSelectedTopic] = useState('Explanation');
 
   const [code, setCode] = useState(starterCode.Python);
   const [customInput, setCustomInput] = useState('');
@@ -1684,22 +1686,24 @@ export default function CodingPracticeScreen() {
     () => languages.find((item) => item.name === selectedLanguage) || languages[0],
     [selectedLanguage]
   );
-
   const currentLesson = currentLanguage.lessons[selectedLessonIndex];
+
+  const topicItems = [
+    { title: 'Explanation', icon: '📘', content: currentLesson.explanation },
+    { title: 'Syntax', icon: '⌨️', content: currentLesson.syntax },
+    { title: 'Practical Example', icon: '💻', content: currentLesson.example },
+    { title: 'Expected Output', icon: '📟', content: currentLesson.output },
+    { title: 'Important Points', icon: '⭐', content: currentLesson.keyPoints },
+  ];
+  const activeTopic = topicItems.find((item) => item.title === selectedTopic) || topicItems[0];
 
   const selectLanguage = (language: string) => {
     setSelectedLanguage(language);
     setSelectedLessonIndex(0);
+    setScreen('chapters');
     setOutput('');
     setHasRunAttempt(false);
-
-    if (starterCode[language]) {
-      setCode(starterCode[language]);
-    } else {
-      setCode(
-        `// ${language} study example\n// Choose a topic in Study Material to learn more.`
-      );
-    }
+    setCode(starterCode[language] || `// ${language} study example`);
   };
 
   const handleRunCode = async () => {
@@ -1707,370 +1711,225 @@ export default function CodingPracticeScreen() {
       Alert.alert('Empty Code', 'Please write some code before running it.');
       return;
     }
-
     const languageId = compilerLanguageIds[selectedLanguage];
-
     if (!languageId) {
-      Alert.alert(
-        'Study Mode',
-        `${selectedLanguage} study material is available, but this language is not enabled in the current online compiler.`
-      );
+      Alert.alert('Study Mode', `${selectedLanguage} study material is available, but this language is not enabled in the current online compiler.`);
       return;
     }
-
     setIsRunning(true);
     setHasRunAttempt(false);
     setOutput('Submitting your code to the compiler...');
-
     try {
       const submissionResponse = await fetch(
         'https://ce.judge0.com/submissions?base64_encoded=false&wait=false',
         {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            source_code: code,
-            language_id: languageId,
-            stdin: customInput,
-          }),
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ source_code: code, language_id: languageId, stdin: customInput }),
         }
       );
-
-      if (!submissionResponse.ok) {
-        throw new Error(
-          `Compiler submission failed (HTTP ${submissionResponse.status}).`
-        );
-      }
-
+      if (!submissionResponse.ok) throw new Error(`Compiler submission failed (HTTP ${submissionResponse.status}).`);
       const submission = await submissionResponse.json();
-
-      if (!submission.token) {
-        throw new Error('The compiler did not return a submission token.');
-      }
-
+      if (!submission.token) throw new Error('The compiler did not return a submission token.');
       let result: any = null;
-
       for (let attempt = 0; attempt < 30; attempt++) {
         await new Promise((resolve) => setTimeout(resolve, 1000));
-
         const resultResponse = await fetch(
           `https://ce.judge0.com/submissions/${submission.token}?base64_encoded=false`
         );
-
-        if (!resultResponse.ok) {
-          throw new Error(
-            `Could not retrieve execution result (HTTP ${resultResponse.status}).`
-          );
-        }
-
+        if (!resultResponse.ok) throw new Error(`Could not retrieve execution result (HTTP ${resultResponse.status}).`);
         result = await resultResponse.json();
-
-        if (result.status && result.status.id > 2) {
-          break;
-        }
+        if (result.status && result.status.id > 2) break;
       }
-
       if (!result || !result.status || result.status.id <= 2) {
-        setOutput(
-          'The compiler is taking longer than expected. Please try again.'
-        );
+        setOutput('The compiler is taking longer than expected. Please try again.');
         setHasRunAttempt(true);
         return;
       }
-
       const outputParts = [
         `Status: ${result.status.description || 'Finished'}`,
         result.stdout ? `Output:\n${result.stdout}` : '',
-        result.compile_output
-          ? `Compilation Error:\n${result.compile_output}`
-          : '',
+        result.compile_output ? `Compilation Error:\n${result.compile_output}` : '',
         result.stderr ? `Runtime Error:\n${result.stderr}` : '',
         result.message ? `Message:\n${result.message}` : '',
         result.time ? `Execution Time: ${result.time} seconds` : '',
         result.memory ? `Memory Used: ${result.memory} KB` : '',
       ].filter(Boolean);
-
-      setOutput(
-        outputParts.length
-          ? outputParts.join('\n\n')
-          : 'Execution finished. The program did not produce any output.'
-      );
-
+      setOutput(outputParts.length ? outputParts.join('\n\n') : 'Execution finished. The program did not produce any output.');
       setHasRunAttempt(true);
     } catch (error: any) {
-      setOutput(
-        error?.message ||
-          'Unable to connect to the compiler. Check your internet connection.'
-      );
+      setOutput(error?.message || 'Unable to connect to the compiler. Check your internet connection.');
       setHasRunAttempt(true);
     } finally {
       setIsRunning(false);
     }
   };
 
+  const goBack = () => {
+    if (screen === 'detail') setScreen('topics');
+    else if (screen === 'topics') setScreen('chapters');
+    else setScreen('courses');
+  };
+
+  const openTopic = (title: string) => {
+    setSelectedTopic(title);
+    setScreen('detail');
+  };
+
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <ScrollView
-        style={styles.container}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
+    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView style={styles.container} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
           <Text style={styles.headerIcon}>📚</Text>
           <Text style={styles.headerTitle}>Programming Study Centre</Text>
-          <Text style={styles.headerSubtitle}>
-            Learn programming step by step with topic-wise lessons, syntax,
-            examples and practical explanations.
-          </Text>
+          <Text style={styles.headerSubtitle}>Choose a course, explore its chapters and learn one topic at a time.</Text>
         </View>
 
         <View style={styles.tabContainer}>
-          <TouchableOpacity
-            style={[styles.tabButton, activeSection === 'Study' && styles.activeTab]}
-            onPress={() => setActiveSection('Study')}
-          >
-            <Text style={[styles.tabText, activeSection === 'Study' && styles.activeTabText]}>
-              📖 Study Material
-            </Text>
+          <TouchableOpacity style={[styles.tabButton, activeSection === 'Study' && styles.activeTab]} onPress={() => setActiveSection('Study')}>
+            <Text style={[styles.tabText, activeSection === 'Study' && styles.activeTabText]}>📖 Study Courses</Text>
           </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.tabButton, activeSection === 'Editor' && styles.activeTab]}
-            onPress={() => setActiveSection('Editor')}
-          >
-            <Text style={[styles.tabText, activeSection === 'Editor' && styles.activeTabText]}>
-              👨‍💻 Code Editor
-            </Text>
+          <TouchableOpacity style={[styles.tabButton, activeSection === 'Editor' && styles.activeTab]} onPress={() => setActiveSection('Editor')}>
+            <Text style={[styles.tabText, activeSection === 'Editor' && styles.activeTabText]}>👨‍💻 Code Editor</Text>
           </TouchableOpacity>
-        </View>
-
-        <Text style={styles.sectionTitle}>Choose Programming Language</Text>
-
-        <View style={styles.languageGrid}>
-          {languages.map((language) => (
-            <TouchableOpacity
-              key={language.name}
-              style={[
-                styles.languageCard,
-                selectedLanguage === language.name && styles.selectedLanguageCard,
-              ]}
-              onPress={() => selectLanguage(language.name)}
-            >
-              <Text style={styles.languageIcon}>{language.icon}</Text>
-              <Text
-                style={[
-                  styles.languageName,
-                  selectedLanguage === language.name && styles.selectedLanguageText,
-                ]}
-              >
-                {language.name}
-              </Text>
-            </TouchableOpacity>
-          ))}
         </View>
 
         {activeSection === 'Study' ? (
           <View style={styles.studyContainer}>
-            <View style={styles.introCard}>
-              <Text style={styles.introTitle}>
-                {currentLanguage.icon} {currentLanguage.name} Learning Path
-              </Text>
-              <Text style={styles.introText}>{currentLanguage.description}</Text>
-              <Text style={styles.introMeta}>
-                {currentLanguage.lessons.length} lessons available
-              </Text>
-            </View>
-
-            <Text style={styles.sectionTitle}>Select a Topic</Text>
-
-            {currentLanguage.lessons.map((lesson, index) => (
-              <TouchableOpacity
-                key={lesson.title}
-                style={[
-                  styles.topicCard,
-                  selectedLessonIndex === index && styles.selectedTopicCard,
-                ]}
-                onPress={() => setSelectedLessonIndex(index)}
-              >
-                <View style={styles.topicNumber}>
-                  <Text style={styles.topicNumberText}>{index + 1}</Text>
+            {screen === 'courses' ? (
+              <>
+                <Text style={styles.sectionTitle}>Choose Your Course</Text>
+                <Text style={styles.editorDescription}>Select a programming or web development course to view its chapters.</Text>
+                <View style={styles.languageGrid}>
+                  {languages.map((language) => (
+                    <TouchableOpacity key={language.name} style={styles.languageCard} onPress={() => selectLanguage(language.name)}>
+                      <Text style={styles.languageIcon}>{language.icon}</Text>
+                      <Text style={styles.languageName}>{language.name}</Text>
+                      <Text style={styles.topicLevel}>{language.lessons.length} chapters</Text>
+                      <Text style={styles.topicArrow}>Explore ›</Text>
+                    </TouchableOpacity>
+                  ))}
                 </View>
-
-                <View style={styles.topicInfo}>
-                  <Text
-                    style={[
-                      styles.topicTitle,
-                      selectedLessonIndex === index && styles.selectedTopicText,
-                    ]}
-                  >
-                    {lesson.title}
-                  </Text>
-                  <Text style={styles.topicLevel}>{lesson.level}</Text>
-                </View>
-
-                <Text style={styles.topicArrow}>
-                  {selectedLessonIndex === index ? '▼' : '›'}
-                </Text>
-              </TouchableOpacity>
-            ))}
-
-            <View style={styles.lessonCard}>
-              <Text style={styles.lessonBadge}>{currentLesson.level}</Text>
-              <Text style={styles.lessonTitle}>{currentLesson.title}</Text>
-
-              <Text style={styles.contentHeading}>📘 Explanation</Text>
-              <Text style={styles.lessonText}>{currentLesson.explanation}</Text>
-
-              <Text style={styles.contentHeading}>⌨️ Syntax</Text>
-              <Text style={styles.codeBlock}>{currentLesson.syntax}</Text>
-
-              <Text style={styles.contentHeading}>💻 Practical Example</Text>
-              <Text style={styles.codeBlock}>{currentLesson.example}</Text>
-
-              <Text style={styles.contentHeading}>📟 Expected Output</Text>
-              <Text style={styles.outputBlock}>{currentLesson.output}</Text>
-
-              <Text style={styles.contentHeading}>⭐ Important Points</Text>
-
-              {currentLesson.keyPoints.map((point, index) => (
-                <View key={index} style={styles.pointRow}>
-                  <Text style={styles.pointBullet}>✓</Text>
-                  <Text style={styles.pointText}>{point}</Text>
-                </View>
-              ))}
-
-              <View style={styles.lessonNavigation}>
-                <TouchableOpacity
-                  style={[
-                    styles.navigationButton,
-                    selectedLessonIndex === 0 && styles.disabledNavigation,
-                  ]}
-                  disabled={selectedLessonIndex === 0}
-                  onPress={() => setSelectedLessonIndex((previous) => previous - 1)}
-                >
-                  <Text style={styles.navigationText}>← Previous</Text>
+              </>
+            ) : (
+              <>
+                <TouchableOpacity onPress={goBack} style={styles.navigationButton}>
+                  <Text style={styles.navigationText}>← {screen === 'chapters' ? 'All Courses' : 'Back'}</Text>
                 </TouchableOpacity>
+                <View style={styles.introCard}>
+                  <Text style={styles.introTitle}>{currentLanguage.icon} {currentLanguage.name}</Text>
+                  <Text style={styles.introText}>{currentLanguage.description}</Text>
+                  <Text style={styles.introMeta}>{currentLanguage.lessons.length} chapters available</Text>
+                </View>
+              </>
+            )}
 
-                <TouchableOpacity
-                  style={[
-                    styles.navigationButton,
-                    selectedLessonIndex === currentLanguage.lessons.length - 1 &&
-                      styles.disabledNavigation,
-                  ]}
-                  disabled={selectedLessonIndex === currentLanguage.lessons.length - 1}
-                  onPress={() => setSelectedLessonIndex((previous) => previous + 1)}
-                >
-                  <Text style={styles.navigationText}>Next Lesson →</Text>
+            {screen === 'chapters' && (
+              <>
+                <Text style={styles.sectionTitle}>Course Chapters</Text>
+                {currentLanguage.lessons.map((lesson, index) => (
+                  <TouchableOpacity key={lesson.title} style={styles.topicCard} onPress={() => { setSelectedLessonIndex(index); setScreen('topics'); }}>
+                    <View style={styles.topicNumber}><Text style={styles.topicNumberText}>{index + 1}</Text></View>
+                    <View style={styles.topicInfo}>
+                      <Text style={styles.topicTitle}>{lesson.title}</Text>
+                      <Text style={styles.topicLevel}>{lesson.level} · 5 learning topics</Text>
+                    </View>
+                    <Text style={styles.topicArrow}>›</Text>
+                  </TouchableOpacity>
+                ))}
+              </>
+            )}
+
+            {screen === 'topics' && (
+              <>
+                <Text style={styles.sectionTitle}>{currentLesson.title}</Text>
+                <Text style={styles.editorDescription}>Choose a topic to study in this chapter.</Text>
+                {topicItems.map((topic, index) => (
+                  <TouchableOpacity key={topic.title} style={styles.topicCard} onPress={() => openTopic(topic.title)}>
+                    <View style={styles.topicNumber}><Text style={styles.topicNumberText}>{index + 1}</Text></View>
+                    <View style={styles.topicInfo}><Text style={styles.topicTitle}>{topic.icon} {topic.title}</Text></View>
+                    <Text style={styles.topicArrow}>›</Text>
+                  </TouchableOpacity>
+                ))}
+                <TouchableOpacity style={styles.practiceButton} onPress={() => setActiveSection('Editor')}>
+                  <Text style={styles.practiceButtonText}>👨‍💻 Practise in Code Editor</Text>
+                </TouchableOpacity>
+              </>
+            )}
+
+            {screen === 'detail' && (
+              <View style={styles.lessonCard}>
+                <Text style={styles.lessonBadge}>{currentLesson.level} · {currentLanguage.name}</Text>
+                <Text style={styles.lessonTitle}>{activeTopic.icon} {activeTopic.title}</Text>
+                {Array.isArray(activeTopic.content) ? (
+                  activeTopic.content.map((point, index) => (
+                    <View key={index} style={styles.pointRow}>
+                      <Text style={styles.pointBullet}>✓</Text><Text style={styles.pointText}>{point}</Text>
+                    </View>
+                  ))
+                ) : (
+                  <Text style={selectedTopic === 'Explanation' ? styles.lessonText : selectedTopic === 'Expected Output' ? styles.outputBlock : styles.codeBlock}>{activeTopic.content}</Text>
+                )}
+                <View style={styles.lessonNavigation}>
+                  <TouchableOpacity style={styles.navigationButton} onPress={() => {
+                    const index = topicItems.findIndex((item) => item.title === selectedTopic);
+                    if (index > 0) setSelectedTopic(topicItems[index - 1].title);
+                    else setScreen('topics');
+                  }}>
+                    <Text style={styles.navigationText}>← Previous</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={styles.navigationButton} onPress={() => {
+                    const index = topicItems.findIndex((item) => item.title === selectedTopic);
+                    if (index < topicItems.length - 1) setSelectedTopic(topicItems[index + 1].title);
+                    else setScreen('topics');
+                  }}>
+                    <Text style={styles.navigationText}>Next →</Text>
+                  </TouchableOpacity>
+                </View>
+                <TouchableOpacity style={styles.practiceButton} onPress={() => setActiveSection('Editor')}>
+                  <Text style={styles.practiceButtonText}>👨‍💻 Practise in Code Editor</Text>
                 </TouchableOpacity>
               </View>
-
-              <TouchableOpacity
-                style={styles.practiceButton}
-                onPress={() => {
-                  setActiveSection('Editor');
-                  if (starterCode[selectedLanguage]) {
-                    setCode(starterCode[selectedLanguage]);
-                  }
-                }}
-              >
-                <Text style={styles.practiceButtonText}>
-                  👨‍💻 Go to Code Editor
-                </Text>
-              </TouchableOpacity>
-            </View>
+            )}
           </View>
         ) : (
           <View style={styles.editorContainer}>
             <Text style={styles.editorHeading}>Online Code Editor</Text>
-            <Text style={styles.editorDescription}>
-              Write your program, provide custom input and run it using the
-              existing Judge0 online compiler.
-            </Text>
-
+            <Text style={styles.editorDescription}>Write your program, provide custom input and run it using the existing Judge0 online compiler.</Text>
             <View style={styles.editorCard}>
               <View style={styles.editorTopBar}>
                 <Text style={styles.editorLabel}>✏️ Write Your Code</Text>
                 <Text style={styles.editorLanguageLabel}>{selectedLanguage}</Text>
               </View>
-
-              <TextInput
-                style={styles.codeInput}
-                multiline
-                textAlignVertical="top"
-                value={code}
-                onChangeText={(text) => {
-                  setCode(text);
-                  setOutput('');
-                  setHasRunAttempt(false);
-                }}
-                autoCapitalize="none"
-                autoCorrect={false}
-                spellCheck={false}
-                placeholder="Write your code here..."
-                placeholderTextColor="#94A3B8"
-              />
-
+              <View style={styles.languageGrid}>
+                {Object.keys(compilerLanguageIds).map((language) => (
+                  <TouchableOpacity key={language} style={[styles.languageCard, selectedLanguage === language && styles.selectedLanguageCard]} onPress={() => {
+                    setSelectedLanguage(language);
+                    setCode(starterCode[language]);
+                    setOutput('');
+                    setHasRunAttempt(false);
+                  }}>
+                    <Text style={[styles.languageName, selectedLanguage === language && styles.selectedLanguageText]}>{language}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              <TextInput style={styles.codeInput} multiline textAlignVertical="top" value={code} onChangeText={(text) => { setCode(text); setOutput(''); setHasRunAttempt(false); }} autoCapitalize="none" autoCorrect={false} spellCheck={false} placeholder="Write your code here..." placeholderTextColor="#94A3B8" />
               <Text style={styles.inputLabel}>Custom Input (Optional)</Text>
-
-              <TextInput
-                style={styles.customInput}
-                multiline
-                textAlignVertical="top"
-                value={customInput}
-                onChangeText={setCustomInput}
-                autoCapitalize="none"
-                placeholder="Enter input for your program..."
-                placeholderTextColor="#94A3B8"
-              />
-
-              {compilerLanguageIds[selectedLanguage] ? (
-                <TouchableOpacity
-                  style={[styles.runButton, isRunning && styles.disabledRunButton]}
-                  onPress={handleRunCode}
-                  disabled={isRunning}
-                >
-                  <Text style={styles.runButtonText}>
-                    {isRunning ? '⏳ Running...' : '▶ Run Code'}
-                  </Text>
-                </TouchableOpacity>
-              ) : (
-                <View style={styles.studyOnlyNotice}>
-                  <Text style={styles.noticeTitle}>📚 Study Mode</Text>
-                  <Text style={styles.noticeText}>
-                    This language currently has study material and examples.
-                    Execution is not enabled in the connected compiler.
-                  </Text>
-                </View>
-              )}
-
+              <TextInput style={styles.customInput} multiline textAlignVertical="top" value={customInput} onChangeText={setCustomInput} autoCapitalize="none" placeholder="Enter input for your program..." placeholderTextColor="#94A3B8" />
+              <TouchableOpacity style={[styles.runButton, isRunning && styles.disabledRunButton]} onPress={handleRunCode} disabled={isRunning}>
+                <Text style={styles.runButtonText}>{isRunning ? '⏳ Running...' : '▶ Run Code'}</Text>
+              </TouchableOpacity>
               <View style={styles.outputCard}>
                 <Text style={styles.outputHeading}>📟 Program Output</Text>
-                <Text style={styles.outputText}>
-                  {isRunning
-                    ? output
-                    : hasRunAttempt
-                      ? output
-                      : 'Your program output will appear here after execution.'}
-                </Text>
+                <Text style={styles.outputText}>{isRunning ? output : hasRunAttempt ? output : 'Your program output will appear here after execution.'}</Text>
               </View>
             </View>
-
             <View style={styles.noticeCard}>
               <Text style={styles.noticeTitle}>🔒 Safe Code Practice</Text>
-              <Text style={styles.noticeText}>
-                Code submitted to Judge0 is processed by an external compiler
-                service. Never enter passwords, API keys, personal information
-                or confidential code.
-              </Text>
+              <Text style={styles.noticeText}>Code submitted to Judge0 is processed by an external compiler service. Never enter passwords, API keys, personal information or confidential code.</Text>
             </View>
           </View>
         )}
-
         <View style={{ height: 35 }} />
       </ScrollView>
     </KeyboardAvoidingView>
