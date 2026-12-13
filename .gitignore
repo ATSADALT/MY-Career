@@ -47,3 +47,4 @@ yarn-error.*
 
 # Original files
 *.orig.*
+google-services.json
