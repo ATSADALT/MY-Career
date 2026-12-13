@@ -1,98 +1,433 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
+
+import { useRouter } from 'expo-router';
+import { onAuthStateChanged } from 'firebase/auth';
+import { doc, getDoc } from 'firebase/firestore';
+import { useEffect, useState } from 'react';
+import {
+  Pressable,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { auth, db } from '../lib/firebase';
 
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
-  return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
-  );
-}
+const features = [
+  {
+    icon: '🤖',
+    title: 'AI Career Guide',
+    description: 'Discover your career path',
+    color: '#EDE9FE',
+  },
+  {
+    icon: '📄',
+    title: 'Resume Builder',
+    description: 'Create your professional resume',
+    color: '#DBEAFE',
+  },
+  {
+    icon: '💼',
+    title: 'Find Jobs',
+    description: 'Explore job opportunities',
+    color: '#D1FAE5',
+  },
+  {
+    icon: '🎯',
+    title: 'Learn Skills',
+    description: 'Improve your skills',
+    color: '#FEF3C7',
+  },
+  {
+    icon: '🎤',
+    title: 'Interview Prep',
+    description: 'Practice for interviews',
+    color: '#FCE7F3',
+  },
+  {
+    icon: '📈',
+    title: 'My Progress',
+    description: 'Track your development',
+    color: '#E0F2FE',
+  },
+  {
+    icon: '📋',
+    title: 'Job Application Tracker',
+    description: 'Track applications and interviews',
+    color: '#EDE9FE',
+  },
+  {
+    icon: '📚',
+    title: 'Learning Resources',
+    description: 'Explore free courses and tutorials',
+    color: '#DCFCE7',
+  },
+  {
+    icon: '🧭',
+    title: 'Career Aptitude Test',
+    description: 'Discover your strengths and interests',
+    color: '#FCE7F3',
+  },
+  {
+    icon: '🔔',
+    title: 'Notifications & Reminders',
+    description: 'Never miss important activities',
+    color: '#FEF3C7',
+  },
+  {
+    icon: '📊',
+    title: 'Student Dashboard',
+    description: 'View your overall career progress',
+    color: '#DBEAFE',
+  },
+  {
+    icon: '📅',
+    title: 'Study Planner',
+    description: 'Organize your daily learning',
+    color: '#D1FAE5',
+  },
+];
 
 export default function HomeScreen() {
+  const router = useRouter();
+  const [studentName, setStudentName] = useState('Student');
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        router.replace('/login');
+        return;
+      }
+
+      try {
+        const profile = await getDoc(doc(db, 'users', user.uid));
+
+        if (profile.exists()) {
+          setStudentName(
+            profile.data().name || user.displayName || 'Student'
+          );
+        } else {
+          setStudentName(user.displayName || 'Student');
+        }
+      } catch {
+        setStudentName(user.displayName || 'Student');
+      }
+    });
+
+    return unsubscribe;
+  }, [router]);
+
+  const handleFeaturePress = (title: string) => {
+    if (title === 'AI Career Guide') {
+      router.push('/career-guide');
+    } else if (title === 'Resume Builder') {
+      router.push('/resume-builder');
+    } else if (title === 'Learn Skills') {
+      router.push('/skill-development');
+    } else if (title === 'Find Jobs') {
+      router.push('/find-jobs');
+    } else if (title === 'Interview Prep') {
+      router.push('/interview-prep');
+    } else if (title === 'My Progress') {
+      router.push('/my-progress');
+    } else if (title === 'Job Application Tracker') {
+      router.push('/job-tracker');
+    } else if (title === 'Learning Resources') {
+      router.push('/learning-resources');
+    } else if (title === 'Career Aptitude Test') {
+      router.push('/career-aptitude');
+    } else if (title === 'Notifications & Reminders') {
+      router.push('/notifications' as never);
+    } else if (title === 'Student Dashboard') {
+      router.push('/student-dashboard' as never);
+    } else if (title === 'Study Planner') {
+      router.push('/study-planner' as never);
+    }
+  };
+
   return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
+    <SafeAreaView style={styles.container} edges={['top']}>
+      <StatusBar barStyle="dark-content" />
 
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}
+      >
+        <View style={styles.header}>
+          <View>
+            <Text style={styles.logo}>MY CAREER 🚀</Text>
 
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-          />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
+            <Text style={styles.greeting}>
+              Hello, {studentName}!
+            </Text>
 
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
+            <Text style={styles.subtitle}>
+              Build your future with confidence.
+            </Text>
+          </View>
+
+          <Pressable
+            style={styles.profile}
+            onPress={() => router.push('/profile')}
+          >
+            <Text style={styles.profileText}>👤</Text>
+          </Pressable>
+        </View>
+
+        <View style={styles.banner}>
+          <Text style={styles.bannerTag}>
+            YOUR CAREER PARTNER
+          </Text>
+
+          <Text style={styles.bannerTitle}>
+            Your Future Starts Here!
+          </Text>
+
+          <Text style={styles.bannerDescription}>
+            Discover your potential, learn new skills
+            and prepare for your dream career.
+          </Text>
+
+          <Pressable
+            style={({ pressed }) => [
+              styles.bannerButton,
+              pressed && styles.pressed,
+            ]}
+            onPress={() => router.push('/career-guide')}
+          >
+            <Text style={styles.bannerButtonText}>
+              Explore Your Career →
+            </Text>
+          </Pressable>
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>
+            Explore Features
+          </Text>
+
+          <Text style={styles.sectionSubtitle}>
+            Everything you need to grow
+          </Text>
+
+          <View style={styles.grid}>
+            {features.map((item) => (
+              <Pressable
+                key={item.title}
+                style={({ pressed }) => [
+                  styles.featureCard,
+                  pressed && styles.pressedCard,
+                ]}
+                onPress={() => handleFeaturePress(item.title)}
+              >
+                <View
+                  style={[
+                    styles.iconBox,
+                    { backgroundColor: item.color },
+                  ]}
+                >
+                  <Text style={styles.icon}>
+                    {item.icon}
+                  </Text>
+                </View>
+
+                <Text style={styles.featureTitle}>
+                  {item.title}
+                </Text>
+
+                <Text style={styles.featureDescription}>
+                  {item.description}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+
+        <View style={styles.tipCard}>
+          <Text style={styles.tipTitle}>
+            💡 Career Tip of the Day
+          </Text>
+
+          <Text style={styles.tipDescription}>
+            Don't stop learning. Spend at least 30 minutes
+            every day developing a new skill.
+          </Text>
+        </View>
+
+        <Text style={styles.footer}>
+          MY CAREER • Your future, your journey.
+        </Text>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    justifyContent: 'center',
+    backgroundColor: '#F8FAFF',
+  },
+  scrollContent: {
+    paddingBottom: 20,
+  },
+  header: {
+    paddingTop: 20,
+    paddingHorizontal: 22,
+    paddingBottom: 22,
     flexDirection: 'row',
-  },
-  safeArea: {
-    flex: 1,
-    paddingHorizontal: Spacing.four,
+    justifyContent: 'space-between',
     alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
   },
-  heroSection: {
-    alignItems: 'center',
+  logo: {
+    fontSize: 15,
+    fontWeight: '900',
+    color: '#4F46E5',
+    letterSpacing: 1,
+  },
+  greeting: {
+    fontSize: 27,
+    fontWeight: 'bold',
+    color: '#172554',
+    marginTop: 13,
+  },
+  subtitle: {
+    fontSize: 13,
+    color: '#64748B',
+    marginTop: 5,
+  },
+  profile: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#E0E7FF',
     justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
+    alignItems: 'center',
   },
-  title: {
+  profileText: {
+    fontSize: 25,
+  },
+  banner: {
+    marginHorizontal: 20,
+    padding: 23,
+    borderRadius: 22,
+    backgroundColor: '#4338CA',
+  },
+  bannerTag: {
+    color: '#C7D2FE',
+    fontSize: 11,
+    fontWeight: 'bold',
+    letterSpacing: 1,
+  },
+  bannerTitle: {
+    color: '#FFFFFF',
+    fontSize: 25,
+    fontWeight: 'bold',
+    marginTop: 15,
+  },
+  bannerDescription: {
+    color: '#E0E7FF',
+    fontSize: 14,
+    lineHeight: 22,
+    marginTop: 10,
+  },
+  bannerButton: {
+    backgroundColor: '#FFFFFF',
+    paddingVertical: 13,
+    paddingHorizontal: 17,
+    borderRadius: 12,
+    alignSelf: 'flex-start',
+    marginTop: 20,
+  },
+  bannerButtonText: {
+    color: '#4338CA',
+    fontWeight: 'bold',
+    fontSize: 13,
+  },
+  section: {
+    paddingHorizontal: 20,
+    marginTop: 30,
+  },
+  sectionTitle: {
+    fontSize: 21,
+    fontWeight: 'bold',
+    color: '#172554',
+  },
+  sectionSubtitle: {
+    fontSize: 13,
+    color: '#64748B',
+    marginTop: 5,
+    marginBottom: 17,
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+  },
+  featureCard: {
+    width: '48%',
+    backgroundColor: '#FFFFFF',
+    padding: 15,
+    borderRadius: 17,
+    marginBottom: 13,
+    borderWidth: 1,
+    borderColor: '#EEF2FF',
+  },
+  iconBox: {
+    width: 45,
+    height: 45,
+    borderRadius: 13,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 13,
+  },
+  icon: {
+    fontSize: 23,
+  },
+  featureTitle: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    color: '#172554',
+  },
+  featureDescription: {
+    fontSize: 11,
+    color: '#64748B',
+    marginTop: 6,
+    lineHeight: 17,
+  },
+  pressed: {
+    opacity: 0.8,
+  },
+  pressedCard: {
+    opacity: 0.75,
+    transform: [{ scale: 0.98 }],
+  },
+  tipCard: {
+    backgroundColor: '#FFF7ED',
+    marginHorizontal: 20,
+    marginTop: 13,
+    padding: 18,
+    borderRadius: 17,
+    borderWidth: 1,
+    borderColor: '#FFEDD5',
+  },
+  tipTitle: {
+    fontSize: 15,
+    fontWeight: 'bold',
+    color: '#9A3412',
+  },
+  tipDescription: {
+    fontSize: 13,
+    color: '#9A3412',
+    marginTop: 9,
+    lineHeight: 21,
+  },
+  footer: {
     textAlign: 'center',
-  },
-  code: {
-    textTransform: 'uppercase',
-  },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
+    color: '#94A3B8',
+    fontSize: 11,
+    marginTop: 25,
+    marginBottom: 15,
   },
 });
