@@ -31,6 +31,8 @@ type Job = {
   description: string;
   skills: string[];
   requirements: string[];
+  applyUrl?: string;
+  isLive?: boolean;
 };
 
 type Placement = {
@@ -57,7 +59,7 @@ type InternshipPlatform = {
   website: string;
 };
 
-// FIND JOBS
+// SAMPLE JOBS
 
 const jobs: Job[] = [
   {
@@ -467,6 +469,12 @@ export default function CareerOpportunitiesScreen() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const [liveJobs, setLiveJobs] = useState<Job[]>([]);
+  const [jobsLoading, setJobsLoading] = useState(false);
+  const [jobsError, setJobsError] = useState('');
+  const [jobsRefreshKey, setJobsRefreshKey] = useState(0);
+  const [jobLocation, setJobLocation] = useState('India');
+
   useEffect(() => {
     const loadSaved = async () => {
       try {
@@ -496,6 +504,110 @@ export default function CareerOpportunitiesScreen() {
     setExpandedId(null);
   }, [activeTab]);
 
+  // FETCH LIVE JOBS FROM THE RENDER + ADZUNA BACKEND
+
+  useEffect(() => {
+    if (activeTab !== 'Jobs') return;
+
+    const controller = new AbortController();
+
+    const timer = setTimeout(async () => {
+      setJobsLoading(true);
+      setJobsError('');
+
+      try {
+        const keyword = search.trim() || 'software developer';
+        const location = jobLocation.trim() || 'India';
+
+        const url =
+          'https://my-career-jobs-api.onrender.com/api/jobs' +
+          `?what=${encodeURIComponent(keyword)}` +
+          `&where=${encodeURIComponent(location)}`;
+
+        const response = await fetch(url, {
+          signal: controller.signal,
+        });
+
+        if (!response.ok) {
+          throw new Error(
+            `The jobs service returned ${response.status}.`
+          );
+        }
+
+        const data = await response.json();
+
+        if (!Array.isArray(data.jobs)) {
+          throw new Error(
+            data.error ||
+              'The jobs service returned an unexpected response.'
+          );
+        }
+
+        const mappedJobs: Job[] = data.jobs.map(
+          (job: any, index: number) => {
+            const salary =
+              job.salaryMin || job.salaryMax
+                ? `₹${
+                    job.salaryMin
+                      ? Number(job.salaryMin).toLocaleString('en-IN')
+                      : 'Not listed'
+                  } - ₹${
+                    job.salaryMax
+                      ? Number(job.salaryMax).toLocaleString('en-IN')
+                      : 'Not listed'
+                  }`
+                : 'Salary not disclosed';
+
+            return {
+              id: `adzuna-${String(job.id || index)}`,
+              title: String(job.title || 'Job opportunity'),
+              company: String(
+                job.company || 'Company not listed'
+              ),
+              location: String(
+                job.location || 'Location not listed'
+              ),
+              type: String(job.contractType || 'Job'),
+              category: 'Technology',
+              salary,
+              icon: '💼',
+              description: String(
+                job.description ||
+                  'Open the original listing to view full details.'
+              ),
+              skills: [],
+              requirements: [],
+              applyUrl: String(job.redirectUrl || ''),
+              isLive: true,
+            };
+          }
+        );
+
+        setLiveJobs(mappedJobs);
+      } catch (error: any) {
+        if (error?.name !== 'AbortError') {
+          console.log('Could not load live jobs:', error);
+
+          setJobsError(
+            error?.message ||
+              'Could not load live jobs. Please try again.'
+          );
+
+          setLiveJobs([]);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setJobsLoading(false);
+        }
+      }
+    }, 500);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [activeTab, search, jobLocation, jobsRefreshKey]);
+
   const toggleSave = async (id: string) => {
     const updated = savedIds.includes(id)
       ? savedIds.filter(item => item !== id)
@@ -510,7 +622,10 @@ export default function CareerOpportunitiesScreen() {
       );
     } catch (error) {
       console.log('Could not save opportunity:', error);
-      Alert.alert('Error', 'Could not save this opportunity.');
+      Alert.alert(
+        'Error',
+        'Could not save this opportunity.'
+      );
     }
   };
 
@@ -528,7 +643,7 @@ export default function CareerOpportunitiesScreen() {
   const filteredJobs = useMemo(() => {
     const text = search.trim().toLowerCase();
 
-    return jobs.filter(item => {
+    return [...liveJobs, ...jobs].filter(item => {
       const matchesSearch =
         item.title.toLowerCase().includes(text) ||
         item.company.toLowerCase().includes(text) ||
@@ -540,14 +655,26 @@ export default function CareerOpportunitiesScreen() {
       const matchesFilter =
         filter === 'All' ||
         item.category === filter ||
-        item.type === filter;
+        item.type === filter ||
+        (filter === 'Technology' && item.isLive === true);
 
       const matchesSaved =
-        !showSaved || savedIds.includes(`job:${item.id}`);
+        !showSaved ||
+        savedIds.includes(`job:${item.id}`);
 
-      return matchesSearch && matchesFilter && matchesSaved;
+      return (
+        matchesSearch &&
+        matchesFilter &&
+        matchesSaved
+      );
     });
-  }, [search, filter, showSaved, savedIds]);
+  }, [
+    search,
+    filter,
+    showSaved,
+    savedIds,
+    liveJobs,
+  ]);
 
   const filteredPlacements = useMemo(() => {
     const text = search.trim().toLowerCase();
@@ -568,7 +695,11 @@ export default function CareerOpportunitiesScreen() {
         !showSaved ||
         savedIds.includes(`placement:${item.id}`);
 
-      return matchesSearch && matchesFilter && matchesSaved;
+      return (
+        matchesSearch &&
+        matchesFilter &&
+        matchesSaved
+      );
     });
   }, [search, filter, showSaved, savedIds]);
 
@@ -588,7 +719,11 @@ export default function CareerOpportunitiesScreen() {
         !showSaved ||
         savedIds.includes(`platform:${item.id}`);
 
-      return matchesSearch && matchesFilter && matchesSaved;
+      return (
+        matchesSearch &&
+        matchesFilter &&
+        matchesSaved
+      );
     });
   }, [search, filter, showSaved, savedIds]);
 
@@ -603,12 +738,19 @@ export default function CareerOpportunitiesScreen() {
       <View key={key} style={styles.card}>
         <View style={styles.cardTop}>
           <View style={styles.iconBox}>
-            <Text style={styles.cardIcon}>{item.icon}</Text>
+            <Text style={styles.cardIcon}>
+              {item.icon}
+            </Text>
           </View>
 
           <View style={styles.cardHeading}>
-            <Text style={styles.cardTitle}>{item.title}</Text>
-            <Text style={styles.company}>{item.company}</Text>
+            <Text style={styles.cardTitle}>
+              {item.title}
+            </Text>
+
+            <Text style={styles.company}>
+              {item.company}
+            </Text>
           </View>
 
           <Pressable onPress={() => toggleSave(key)}>
@@ -619,10 +761,33 @@ export default function CareerOpportunitiesScreen() {
         </View>
 
         <View style={styles.badgeRow}>
-          <Text style={styles.badge}>📍 {item.location}</Text>
-          <Text style={styles.badge}>🕒 {item.type}</Text>
-          <Text style={styles.badge}>{item.category}</Text>
+          <Text style={styles.badge}>
+            📍 {item.location}
+          </Text>
+
+          <Text style={styles.badge}>
+            🕒 {item.type}
+          </Text>
+
+          <Text style={styles.badge}>
+            {item.category}
+          </Text>
         </View>
+
+        {item.isLive && (
+          <Text
+            style={[
+              styles.badge,
+              {
+                alignSelf: 'flex-start',
+                marginTop: 10,
+                backgroundColor: '#DCFCE7',
+              },
+            ]}
+          >
+            ● LIVE LISTING • ADZUNA
+          </Text>
+        )}
 
         <Text style={styles.compensation}>
           💰 {item.salary}
@@ -635,38 +800,88 @@ export default function CareerOpportunitiesScreen() {
           }
         >
           <Text style={styles.detailsButtonText}>
-            {expanded ? 'Hide Details ↑' : 'View Details →'}
+            {expanded
+              ? 'Hide Details ↑'
+              : 'View Details →'}
           </Text>
         </Pressable>
 
         {expanded && (
           <View style={styles.expandedDetails}>
-            <Text style={styles.detailHeading}>About the Role</Text>
+            <Text style={styles.detailHeading}>
+              About the Role
+            </Text>
+
             <Text style={styles.description}>
               {item.description}
             </Text>
 
-            <Text style={styles.detailHeading}>Skills</Text>
-            {item.skills.map(skill => (
-              <Text key={skill} style={styles.bullet}>
-                • {skill}
-              </Text>
-            ))}
+            {!!item.skills.length && (
+              <>
+                <Text style={styles.detailHeading}>
+                  Skills
+                </Text>
 
-            <Text style={styles.detailHeading}>Requirements</Text>
-            {item.requirements.map(requirement => (
-              <Text key={requirement} style={styles.bullet}>
-                • {requirement}
-              </Text>
-            ))}
+                {item.skills.map(skill => (
+                  <Text
+                    key={skill}
+                    style={styles.bullet}
+                  >
+                    • {skill}
+                  </Text>
+                ))}
+              </>
+            )}
 
-            <View style={styles.notice}>
-              <Text style={styles.noticeText}>
-                This is a sample opportunity for demonstration.
-                It is not a verified live vacancy. No application
-                will be submitted from this listing.
-              </Text>
-            </View>
+            {!!item.requirements.length && (
+              <>
+                <Text style={styles.detailHeading}>
+                  Requirements
+                </Text>
+
+                {item.requirements.map(requirement => (
+                  <Text
+                    key={requirement}
+                    style={styles.bullet}
+                  >
+                    • {requirement}
+                  </Text>
+                ))}
+              </>
+            )}
+
+            {item.isLive && item.applyUrl ? (
+              <>
+                <View style={styles.notice}>
+                  <Text style={styles.noticeText}>
+                    This live listing is provided by
+                    Adzuna. Check the employer's original
+                    advertisement for full details and
+                    verify the employer before applying.
+                  </Text>
+                </View>
+
+                <Pressable
+                  style={styles.applyButton}
+                  onPress={() =>
+                    openWebsite(item.applyUrl!)
+                  }
+                >
+                  <Text style={styles.applyButtonText}>
+                    Apply / View Original Listing ↗
+                  </Text>
+                </Pressable>
+              </>
+            ) : (
+              <View style={styles.notice}>
+                <Text style={styles.noticeText}>
+                  This is a sample opportunity for
+                  demonstration. It is not a verified
+                  live vacancy. No application will be
+                  submitted from this listing.
+                </Text>
+              </View>
+            )}
           </View>
         )}
       </View>
@@ -688,8 +903,13 @@ export default function CareerOpportunitiesScreen() {
           </View>
 
           <View style={styles.cardHeading}>
-            <Text style={styles.cardTitle}>{item.company}</Text>
-            <Text style={styles.company}>{item.role}</Text>
+            <Text style={styles.cardTitle}>
+              {item.company}
+            </Text>
+
+            <Text style={styles.company}>
+              {item.role}
+            </Text>
           </View>
 
           <Pressable onPress={() => toggleSave(key)}>
@@ -700,8 +920,13 @@ export default function CareerOpportunitiesScreen() {
         </View>
 
         <View style={styles.badgeRow}>
-          <Text style={styles.badge}>💼 {item.type}</Text>
-          <Text style={styles.badge}>📍 {item.location}</Text>
+          <Text style={styles.badge}>
+            💼 {item.type}
+          </Text>
+
+          <Text style={styles.badge}>
+            📍 {item.location}
+          </Text>
         </View>
 
         <Text style={styles.compensation}>
@@ -715,45 +940,65 @@ export default function CareerOpportunitiesScreen() {
           }
         >
           <Text style={styles.detailsButtonText}>
-            {expanded ? 'Hide Details ↑' : 'View Details →'}
+            {expanded
+              ? 'Hide Details ↑'
+              : 'View Details →'}
           </Text>
         </Pressable>
 
         {expanded && (
           <View style={styles.expandedDetails}>
-            <Text style={styles.detailHeading}>About</Text>
+            <Text style={styles.detailHeading}>
+              About
+            </Text>
+
             <Text style={styles.description}>
               {item.description}
             </Text>
 
-            <Text style={styles.detailHeading}>Eligibility</Text>
+            <Text style={styles.detailHeading}>
+              Eligibility
+            </Text>
+
             <Text style={styles.description}>
               {item.eligibility}
             </Text>
 
-            <Text style={styles.detailHeading}>Required Skills</Text>
+            <Text style={styles.detailHeading}>
+              Required Skills
+            </Text>
+
             {item.skills.map(skill => (
-              <Text key={skill} style={styles.bullet}>
+              <Text
+                key={skill}
+                style={styles.bullet}
+              >
                 • {skill}
               </Text>
             ))}
 
-            <Text style={styles.detailHeading}>Deadline</Text>
+            <Text style={styles.detailHeading}>
+              Deadline
+            </Text>
+
             <Text style={styles.description}>
               {item.deadline}
             </Text>
 
             <View style={styles.notice}>
               <Text style={styles.noticeText}>
-                This is a sample listing, not a confirmed vacancy.
-                Always verify the current opening and eligibility
-                on the official company website.
+                This is a sample listing, not a confirmed
+                vacancy. Always verify the current opening
+                and eligibility on the official company
+                website.
               </Text>
             </View>
 
             <Pressable
               style={styles.applyButton}
-              onPress={() => openWebsite(item.applyUrl)}
+              onPress={() =>
+                openWebsite(item.applyUrl)
+              }
             >
               <Text style={styles.applyButtonText}>
                 Visit Official Careers Page ↗
@@ -765,7 +1010,9 @@ export default function CareerOpportunitiesScreen() {
     );
   };
 
-  const renderPlatform = (item: InternshipPlatform) => {
+  const renderPlatform = (
+    item: InternshipPlatform
+  ) => {
     const key = `platform:${item.id}`;
     const saved = savedIds.includes(key);
 
@@ -773,12 +1020,19 @@ export default function CareerOpportunitiesScreen() {
       <View key={key} style={styles.card}>
         <View style={styles.cardTop}>
           <View style={styles.iconBox}>
-            <Text style={styles.cardIcon}>{item.icon}</Text>
+            <Text style={styles.cardIcon}>
+              {item.icon}
+            </Text>
           </View>
 
           <View style={styles.cardHeading}>
-            <Text style={styles.cardTitle}>{item.name}</Text>
-            <Text style={styles.company}>{item.category}</Text>
+            <Text style={styles.cardTitle}>
+              {item.name}
+            </Text>
+
+            <Text style={styles.company}>
+              {item.category}
+            </Text>
           </View>
 
           <Pressable onPress={() => toggleSave(key)}>
@@ -811,7 +1065,11 @@ export default function CareerOpportunitiesScreen() {
   if (loading) {
     return (
       <SafeAreaView style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#4338CA" />
+        <ActivityIndicator
+          size="large"
+          color="#4338CA"
+        />
+
         <Text style={styles.loadingText}>
           Loading career opportunities...
         </Text>
@@ -829,10 +1087,14 @@ export default function CareerOpportunitiesScreen() {
       >
         <View style={styles.header}>
           <Pressable onPress={() => router.back()}>
-            <Text style={styles.backText}>‹ Back</Text>
+            <Text style={styles.backText}>
+              ‹ Back
+            </Text>
           </Pressable>
 
-          <Text style={styles.logo}>MY CAREER 🚀</Text>
+          <Text style={styles.logo}>
+            MY CAREER 🚀
+          </Text>
 
           <Text style={styles.title}>
             Career Opportunities
@@ -847,30 +1109,45 @@ export default function CareerOpportunitiesScreen() {
         <View style={styles.statsRow}>
           <View style={styles.statCard}>
             <Text style={styles.statNumber}>
-              {jobs.length + placements.length}
+              {liveJobs.length +
+                jobs.length +
+                placements.length}
             </Text>
-            <Text style={styles.statLabel}>Sample Listings</Text>
+
+            <Text style={styles.statLabel}>
+              Live + Sample
+            </Text>
           </View>
 
           <View style={styles.statCard}>
             <Text style={styles.statNumber}>
               {internshipPlatforms.length}
             </Text>
-            <Text style={styles.statLabel}>Platforms</Text>
+
+            <Text style={styles.statLabel}>
+              Platforms
+            </Text>
           </View>
 
           <View style={styles.statCard}>
-            <Text style={styles.statNumber}>{savedCount}</Text>
-            <Text style={styles.statLabel}>Saved</Text>
+            <Text style={styles.statNumber}>
+              {savedCount}
+            </Text>
+
+            <Text style={styles.statLabel}>
+              Saved
+            </Text>
           </View>
         </View>
 
         <View style={styles.tabRow}>
-          {([
-            ['Jobs', '💼 Jobs'],
-            ['Placements', '🏢 Placements'],
-            ['Internships', '🎓 Internships'],
-          ] as [TabType, string][]).map(([tab, label]) => (
+          {(
+            [
+              ['Jobs', '💼 Jobs'],
+              ['Placements', '🏢 Placements'],
+              ['Internships', '🎓 Internships'],
+            ] as [TabType, string][]
+          ).map(([tab, label]) => (
             <Pressable
               key={tab}
               onPress={() => setActiveTab(tab)}
@@ -882,7 +1159,8 @@ export default function CareerOpportunitiesScreen() {
               <Text
                 style={[
                   styles.tabText,
-                  activeTab === tab && styles.activeTabText,
+                  activeTab === tab &&
+                    styles.activeTabText,
                 ]}
               >
                 {label}
@@ -898,13 +1176,40 @@ export default function CareerOpportunitiesScreen() {
 
           <TextInput
             style={styles.searchInput}
-            placeholder="Search company, role, skill or location..."
+            placeholder={
+              activeTab === 'Jobs'
+                ? 'Search job title, company or skill...'
+                : 'Search company, role, skill or location...'
+            }
             placeholderTextColor="#94A3B8"
             value={search}
             onChangeText={setSearch}
             autoCapitalize="none"
             returnKeyType="search"
           />
+
+          {activeTab === 'Jobs' && (
+            <>
+              <Text
+                style={[
+                  styles.searchLabel,
+                  { marginTop: 12 },
+                ]}
+              >
+                Job location
+              </Text>
+
+              <TextInput
+                style={styles.searchInput}
+                placeholder="e.g. Hyderabad, India"
+                placeholderTextColor="#94A3B8"
+                value={jobLocation}
+                onChangeText={setJobLocation}
+                autoCapitalize="words"
+                returnKeyType="search"
+              />
+            </>
+          )}
         </View>
 
         <Pressable
@@ -917,7 +1222,8 @@ export default function CareerOpportunitiesScreen() {
           <Text
             style={[
               styles.savedToggleText,
-              showSaved && styles.savedToggleTextActive,
+              showSaved &&
+                styles.savedToggleTextActive,
             ]}
           >
             {showSaved
@@ -952,13 +1258,15 @@ export default function CareerOpportunitiesScreen() {
                   onPress={() => setFilter(item)}
                   style={[
                     styles.filterButton,
-                    filter === item && styles.filterButtonActive,
+                    filter === item &&
+                      styles.filterButtonActive,
                   ]}
                 >
                   <Text
                     style={[
                       styles.filterText,
-                      filter === item && styles.filterTextActive,
+                      filter === item &&
+                        styles.filterTextActive,
                     ]}
                   >
                     {item}
@@ -967,10 +1275,78 @@ export default function CareerOpportunitiesScreen() {
               ))}
             </ScrollView>
 
+            <View
+              style={{
+                marginHorizontal: 18,
+                marginBottom: 12,
+              }}
+            >
+              <Text style={styles.description}>
+                Live job listings powered by Adzuna.
+                Search by role and location.
+              </Text>
+
+              {jobsLoading && (
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    marginTop: 8,
+                  }}
+                >
+                  <ActivityIndicator
+                    size="small"
+                    color="#4338CA"
+                  />
+
+                  <Text
+                    style={[
+                      styles.resultCount,
+                      { marginLeft: 8 },
+                    ]}
+                  >
+                    Loading live jobs...
+                  </Text>
+                </View>
+              )}
+
+              {!!jobsError && (
+                <View style={styles.warningBox}>
+                  <Text style={styles.warningText}>
+                    {jobsError}
+                  </Text>
+
+                  <Pressable
+                    onPress={() => {
+                      setJobsError('');
+                      setJobsRefreshKey(
+                        value => value + 1
+                      );
+                    }}
+                  >
+                    <Text
+                      style={[
+                        styles.applyButtonText,
+                        {
+                          color: '#4338CA',
+                          marginTop: 8,
+                        },
+                      ]}
+                    >
+                      Try again
+                    </Text>
+                  </Pressable>
+                </View>
+              )}
+            </View>
+
             <View style={styles.resultsHeader}>
               <Text style={styles.sectionTitle}>
-                {showSaved ? 'Saved Jobs' : 'Explore Jobs'}
+                {showSaved
+                  ? 'Saved Jobs'
+                  : 'Explore Jobs'}
               </Text>
+
               <Text style={styles.resultCount}>
                 {filteredJobs.length} found
               </Text>
@@ -997,16 +1373,22 @@ export default function CareerOpportunitiesScreen() {
                   onPress={() => setFilter(item)}
                   style={[
                     styles.filterButton,
-                    filter === item && styles.filterButtonActive,
+                    filter === item &&
+                      styles.filterButtonActive,
                   ]}
                 >
                   <Text
                     style={[
                       styles.filterText,
-                      filter === item && styles.filterTextActive,
+                      filter === item &&
+                        styles.filterTextActive,
                     ]}
                   >
-                    {item === 'Job' ? 'Jobs' : item === 'Internship' ? 'Internships' : item}
+                    {item === 'Job'
+                      ? 'Jobs'
+                      : item === 'Internship'
+                        ? 'Internships'
+                        : item}
                   </Text>
                 </Pressable>
               ))}
@@ -1014,8 +1396,11 @@ export default function CareerOpportunitiesScreen() {
 
             <View style={styles.resultsHeader}>
               <Text style={styles.sectionTitle}>
-                {showSaved ? 'Saved Placements' : 'Company Opportunities'}
+                {showSaved
+                  ? 'Saved Placements'
+                  : 'Company Opportunities'}
               </Text>
+
               <Text style={styles.resultCount}>
                 {filteredPlacements.length} found
               </Text>
@@ -1036,19 +1421,26 @@ export default function CareerOpportunitiesScreen() {
             </Text>
 
             <View style={styles.filterRow}>
-              {['All', 'All Internships', 'Technical', 'Technology'].map(item => (
+              {[
+                'All',
+                'All Internships',
+                'Technical',
+                'Technology',
+              ].map(item => (
                 <Pressable
                   key={item}
                   onPress={() => setFilter(item)}
                   style={[
                     styles.filterButton,
-                    filter === item && styles.filterButtonActive,
+                    filter === item &&
+                      styles.filterButtonActive,
                   ]}
                 >
                   <Text
                     style={[
                       styles.filterText,
-                      filter === item && styles.filterTextActive,
+                      filter === item &&
+                        styles.filterTextActive,
                     ]}
                   >
                     {item}
@@ -1059,8 +1451,11 @@ export default function CareerOpportunitiesScreen() {
 
             <View style={styles.resultsHeader}>
               <Text style={styles.sectionTitle}>
-                {showSaved ? 'Saved Platforms' : 'Explore Platforms'}
+                {showSaved
+                  ? 'Saved Platforms'
+                  : 'Explore Platforms'}
               </Text>
+
               <Text style={styles.resultCount}>
                 {filteredPlatforms.length} found
               </Text>
@@ -1078,8 +1473,10 @@ export default function CareerOpportunitiesScreen() {
               </Text>
 
               <Text style={styles.warningText}>
-                • Never pay someone just to guarantee an internship.
-                {'\n'}• Verify the company and its official website.
+                • Never pay someone just to guarantee an
+                internship.
+                {'\n'}• Verify the company and its official
+                website.
                 {'\n'}• Read the internship terms carefully.
                 {'\n'}• Check fees, stipend and eligibility.
                 {'\n'}• Never share passwords or banking PINs.
@@ -1090,12 +1487,15 @@ export default function CareerOpportunitiesScreen() {
 
         <View style={styles.notice}>
           <Text style={styles.noticeText}>
-            Important: Listings in this app are sample listings
-            and are not confirmed live vacancies. Internship
-            platforms help you discover opportunities but do not
-            guarantee that every listing is free or paid. Always
-            check the official website for current openings,
-            deadlines, eligibility and application requirements.
+            Jobs marked LIVE LISTING are fetched from
+            Adzuna and link to the original advertisement.
+            Other job and placement cards are sample
+            listings, not confirmed vacancies. Internship
+            platforms help you discover opportunities but
+            do not guarantee that every listing is free or
+            paid. Always verify openings, deadlines,
+            eligibility and application requirements on
+            the original website.
           </Text>
         </View>
 
@@ -1111,7 +1511,11 @@ function EmptyState() {
   return (
     <View style={styles.emptyCard}>
       <Text style={styles.emptyIcon}>🔎</Text>
-      <Text style={styles.emptyTitle}>Nothing found</Text>
+
+      <Text style={styles.emptyTitle}>
+        Nothing found
+      </Text>
+
       <Text style={styles.emptyText}>
         Try another search or change the selected filters.
       </Text>
