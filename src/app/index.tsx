@@ -257,6 +257,7 @@ export default function HomeScreen() {
                 key={item.title}
                 style={({ pressed }) => [
                   styles.featureCard,
+                  { borderTopColor: item.accent, borderColor: item.accent },
                   pressed && styles.pressedCard,
                 ]}
                 onPress={() => handleFeaturePress(item.title)}
@@ -273,7 +274,7 @@ export default function HomeScreen() {
                   </Text>
                 </View>
 
-                <Text style={styles.featureTitle}>
+                <Text style={[styles.featureTitle, { color: item.accent }]}>
                   {item.title}
                 </Text>
 
