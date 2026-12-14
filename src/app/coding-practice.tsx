@@ -1,3 +1,4 @@
+import { featureThemes } from '../lib/featureThemes';
   import { useMemo, useState } from 'react';
 import {
     Alert,
@@ -1942,7 +1943,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F5F7FB',
   },
   header: {
-    backgroundColor: '#1D4ED8',
+    backgroundColor: featureThemes.coding.dark,
     padding: 25,
     paddingTop: 45,
     borderBottomLeftRadius: 25,
@@ -1958,7 +1959,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   headerSubtitle: {
-    color: '#DBEAFE',
+    color: featureThemes.coding.soft,
     fontSize: 14,
     lineHeight: 22,
     marginTop: 9,
@@ -1977,7 +1978,7 @@ const styles = StyleSheet.create({
     borderRadius: 9,
   },
   activeTab: {
-    backgroundColor: '#1D4ED8',
+    backgroundColor: featureThemes.coding.dark,
   },
   tabText: {
     fontSize: 13,
@@ -2011,8 +2012,8 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
   },
   selectedLanguageCard: {
-    backgroundColor: '#1D4ED8',
-    borderColor: '#1D4ED8',
+    backgroundColor: featureThemes.coding.dark,
+    borderColor: featureThemes.coding.dark,
   },
   languageIcon: {
     fontSize: 25,
@@ -2035,7 +2036,7 @@ const styles = StyleSheet.create({
     padding: 17,
     borderRadius: 14,
     borderLeftWidth: 4,
-    borderLeftColor: '#2563EB',
+    borderLeftColor: featureThemes.coding.primary,
   },
   introTitle: {
     fontSize: 18,
@@ -2049,7 +2050,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   introMeta: {
-    color: '#2563EB',
+    color: featureThemes.coding.primary,
     fontWeight: 'bold',
     fontSize: 12,
     marginTop: 10,
@@ -2066,19 +2067,19 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
   },
   selectedTopicCard: {
-    borderColor: '#2563EB',
+    borderColor: featureThemes.coding.primary,
     backgroundColor: '#EFF6FF',
   },
   topicNumber: {
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: '#DBEAFE',
+    backgroundColor: featureThemes.coding.soft,
     alignItems: 'center',
     justifyContent: 'center',
   },
   topicNumberText: {
-    color: '#1D4ED8',
+    color: featureThemes.coding.dark,
     fontWeight: 'bold',
   },
   topicInfo: {
@@ -2096,12 +2097,12 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   topicArrow: {
-    color: '#2563EB',
+    color: featureThemes.coding.primary,
     fontSize: 19,
     paddingHorizontal: 5,
   },
   selectedTopicText: {
-    color: '#1D4ED8',
+    color: featureThemes.coding.dark,
   },
   lessonCard: {
     backgroundColor: '#FFFFFF',
@@ -2129,7 +2130,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   contentHeading: {
-    color: '#1D4ED8',
+    color: featureThemes.coding.dark,
     fontSize: 15,
     fontWeight: 'bold',
     marginTop: 21,
@@ -2182,7 +2183,7 @@ const styles = StyleSheet.create({
     marginTop: 25,
   },
   navigationButton: {
-    backgroundColor: '#DBEAFE',
+    backgroundColor: featureThemes.coding.soft,
     paddingVertical: 12,
     paddingHorizontal: 14,
     borderRadius: 9,
@@ -2191,7 +2192,7 @@ const styles = StyleSheet.create({
     opacity: 0.35,
   },
   navigationText: {
-    color: '#1D4ED8',
+    color: featureThemes.coding.dark,
     fontWeight: 'bold',
     fontSize: 12,
   },
@@ -2245,7 +2246,7 @@ const styles = StyleSheet.create({
   editorLanguageLabel: {
     fontSize: 12,
     fontWeight: 'bold',
-    color: '#2563EB',
+    color: featureThemes.coding.primary,
   },
   codeInput: {
     minHeight: 240,
