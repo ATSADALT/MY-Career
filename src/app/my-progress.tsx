@@ -1,3 +1,4 @@
+import { featureThemes } from '../lib/featureThemes';
 
 import AsyncStorage from '../lib/userStorage';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -347,7 +348,7 @@ export default function MyProgressScreen() {
 
         <View style={styles.card}>
           <View style={styles.cardHeader}>
-            <View style={[styles.iconBox, { backgroundColor: '#DBEAFE' }]}>
+            <View style={[styles.iconBox, { backgroundColor: featureThemes.progress.soft }]}>
               <Text style={styles.icon}>📄</Text>
             </View>
 
