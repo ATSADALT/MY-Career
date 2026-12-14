@@ -1,3 +1,4 @@
+import { featureThemes } from '../lib/featureThemes';
 
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -311,7 +312,7 @@ const styles = StyleSheet.create({
   },
   back: {
     fontSize: 16,
-    color: '#4F46E5',
+    color: featureThemes.careerGuide.primary,
     fontWeight: 'bold',
     marginBottom: 25,
   },
@@ -360,7 +361,7 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
   },
   button: {
-    backgroundColor: '#4338CA',
+    backgroundColor: featureThemes.careerGuide.primary,
     padding: 16,
     borderRadius: 12,
     alignItems: 'center',
@@ -395,7 +396,7 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   rank: {
-    color: '#4338CA',
+    color: featureThemes.careerGuide.primary,
     fontSize: 11,
     fontWeight: 'bold',
     marginBottom: 9,
@@ -412,7 +413,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   match: {
-    color: '#4338CA',
+    color: featureThemes.careerGuide.primary,
     fontSize: 12,
     marginTop: 12,
     lineHeight: 19,
@@ -431,14 +432,14 @@ const styles = StyleSheet.create({
   },
   resetButton: {
     borderWidth: 1,
-    borderColor: '#4338CA',
+    borderColor: featureThemes.careerGuide.primary,
     padding: 15,
     borderRadius: 12,
     alignItems: 'center',
     marginTop: 5,
   },
   resetText: {
-    color: '#4338CA',
+    color: featureThemes.careerGuide.primary,
     fontWeight: 'bold',
   },
   footer: {
