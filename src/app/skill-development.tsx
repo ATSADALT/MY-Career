@@ -1,3 +1,4 @@
+import { featureThemes } from '../lib/featureThemes';
 
 import AsyncStorage from '../lib/userStorage';
 import { useRouter } from 'expo-router';
@@ -37,7 +38,7 @@ const learningPaths: LearningPath[] = [
     title: 'Web Development',
     category: 'Technology',
     icon: '💻',
-    color: '#EDE9FE',
+    color: featureThemes.skills.soft,
     description: 'Learn how to build websites from scratch.',
     lessons: [
       {
@@ -720,12 +721,12 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
   },
   backText: {
-    color: '#4338CA',
+    color: featureThemes.skills.primary,
     fontSize: 16,
     fontWeight: '700',
   },
   smallHeading: {
-    color: '#4F46E5',
+    color: featureThemes.skills.primary,
     fontSize: 13,
     fontWeight: '800',
     letterSpacing: 1.5,
@@ -743,7 +744,7 @@ const styles = StyleSheet.create({
     lineHeight: 21,
   },
   overallCard: {
-    backgroundColor: '#4338CA',
+    backgroundColor: featureThemes.skills.primary,
     marginHorizontal: 20,
     padding: 22,
     borderRadius: 22,
@@ -816,8 +817,8 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
   },
   categoryButtonActive: {
-    backgroundColor: '#4338CA',
-    borderColor: '#4338CA',
+    backgroundColor: featureThemes.skills.primary,
+    borderColor: featureThemes.skills.primary,
   },
   categoryText: {
     color: '#475569',
@@ -864,7 +865,7 @@ const styles = StyleSheet.create({
   },
   pathArrow: {
     fontSize: 25,
-    color: '#4338CA',
+    color: featureThemes.skills.primary,
   },
   pathDescription: {
     fontSize: 12,
@@ -878,7 +879,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   pathCategory: {
-    color: '#4338CA',
+    color: featureThemes.skills.primary,
     fontSize: 11,
     fontWeight: '700',
   },
@@ -934,7 +935,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   progressPercent: {
-    color: '#4338CA',
+    color: featureThemes.skills.primary,
     fontSize: 20,
     fontWeight: '800',
   },
@@ -968,7 +969,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#EDE9FE',
+    backgroundColor: featureThemes.skills.soft,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -976,7 +977,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#DCFCE7',
   },
   lessonNumberText: {
-    color: '#4338CA',
+    color: featureThemes.skills.primary,
     fontWeight: '800',
     fontSize: 14,
   },
@@ -991,7 +992,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   expandIcon: {
-    color: '#4338CA',
+    color: featureThemes.skills.primary,
     fontSize: 24,
     fontWeight: '600',
   },
@@ -1002,7 +1003,7 @@ const styles = StyleSheet.create({
     borderTopColor: '#F1F5F9',
   },
   detailLabel: {
-    color: '#4338CA',
+    color: featureThemes.skills.primary,
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 1,
@@ -1015,13 +1016,13 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   taskBox: {
-    backgroundColor: '#F5F3FF',
+    backgroundColor: featureThemes.skills.soft,
     padding: 13,
     borderRadius: 12,
     marginTop: 14,
   },
   taskHeading: {
-    color: '#4338CA',
+    color: featureThemes.skills.primary,
     fontSize: 11,
     fontWeight: '800',
     marginBottom: 6,
@@ -1032,7 +1033,7 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   completeButton: {
-    backgroundColor: '#4338CA',
+    backgroundColor: featureThemes.skills.primary,
     padding: 14,
     borderRadius: 12,
     alignItems: 'center',
