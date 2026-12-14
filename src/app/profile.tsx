@@ -562,6 +562,16 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     fontSize: 14,
   },
+  signOutButton: {
+    marginTop: 12,
+    borderColor: '#FECACA',
+    backgroundColor: '#FEF2F2',
+  },
+  signOutText: {
+    color: '#DC2626',
+    fontWeight: 'bold',
+    fontSize: 14,
+  },
   footer: {
     textAlign: 'center',
     color: '#94A3B8',
