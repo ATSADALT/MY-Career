@@ -7,7 +7,7 @@ import {
   useSegments,
 } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { onAuthStateChanged, signOut } from 'firebase/auth';
+import { onAuthStateChanged } from 'firebase/auth';
 import { useEffect, useState } from 'react';
 import { useColorScheme } from 'react-native';
 
@@ -24,17 +24,12 @@ export default function RootLayout() {
   const [authReady, setAuthReady] = useState(false);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-      if (currentUser && !currentUser.emailVerified) {
-        try {
-          await signOut(auth);
-        } finally {
-          setUser(null);
-          setAuthReady(true);
-        }
-        return;
-      }
-      setUser(currentUser);
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      // Do not sign out an unverified user here. During signup, the account
+      // must remain authenticated long enough for signup.tsx to create the
+      // user's initial Firestore profile. Login explicitly signs out users
+      // who have not verified their email.
+      setUser(currentUser && currentUser.emailVerified ? currentUser : null);
       setAuthReady(true);
     });
     return unsubscribe;
