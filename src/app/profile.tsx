@@ -1,10 +1,10 @@
 
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert } from 'react-native';
 import { signOut } from 'firebase/auth';
-import { auth } from '../lib/firebase';
+import { auth, db } from '../lib/firebase';
+import { collection, getDocs } from 'firebase/firestore';
 import {
     ScrollView,
     StyleSheet,
@@ -12,8 +12,6 @@ import {
     TouchableOpacity,
     View,
 } from 'react-native';
-
-const STORAGE_KEY = '@my_career_study_planner';
 
 type StudyTask = {
   id: string;
@@ -80,14 +78,13 @@ export default function ProfileScreen() {
 
   const loadTasks = useCallback(async () => {
     try {
-      const saved = await AsyncStorage.getItem(STORAGE_KEY);
-
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        setTasks(Array.isArray(parsed) ? parsed : []);
-      } else {
+      const user = auth.currentUser;
+      if (!user || !user.emailVerified) {
         setTasks([]);
+        return;
       }
+      const snapshot = await getDocs(collection(db, 'users', user.uid, 'studyTasks'));
+      setTasks(snapshot.docs.map(item => ({ id: item.id, ...item.data() } as StudyTask)));
     } catch (error) {
       console.error('Could not load study tasks:', error);
       setTasks([]);
