@@ -2,6 +2,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
+import { Alert } from 'react-native';
+import { signOut } from 'firebase/auth';
+import { auth } from '../lib/firebase';
 import {
     ScrollView,
     StyleSheet,
@@ -301,9 +304,30 @@ export default function ProfileScreen() {
         style={styles.logoutButton}
         onPress={() => router.push('/personal-information' as never)}
       >
-        <Text style={styles.logoutText}>
-          Manage Account & Personal Information
-        </Text>
+        <Text style={styles.logoutText}>Manage Account & Personal Information</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        style={[styles.logoutButton, styles.signOutButton]}
+        onPress={() => {
+          Alert.alert('Log out', 'Are you sure you want to log out?', [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Log out',
+              style: 'destructive',
+              onPress: async () => {
+                try {
+                  await signOut(auth);
+                  router.replace('/login');
+                } catch {
+                  Alert.alert('Unable to log out', 'Please try again.');
+                }
+              },
+            },
+          ]);
+        }}
+      >
+        <Text style={styles.signOutText}>Log Out</Text>
       </TouchableOpacity>
 
       <Text style={styles.footer}>
