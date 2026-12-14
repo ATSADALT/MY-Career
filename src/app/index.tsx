@@ -13,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { auth, db } from '../lib/firebase';
+import { featureThemes } from '../lib/featureThemes';
 
 const features = [
   {
@@ -249,6 +250,7 @@ export default function HomeScreen() {
                   style={[
                     styles.iconBox,
                     { backgroundColor: item.color },
+                    { borderColor: item.accent },
                   ]}
                 >
                   <Text style={styles.icon}>
