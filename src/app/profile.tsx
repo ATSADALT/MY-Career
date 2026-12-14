@@ -1,3 +1,4 @@
+import { featureThemes } from '../lib/featureThemes';
 
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -346,7 +347,7 @@ const styles = StyleSheet.create({
   logo: {
     fontSize: 25,
     fontWeight: 'bold',
-    color: '#2563EB',
+    color: featureThemes.profile.primary,
     textAlign: 'center',
     marginTop: 20,
   },
@@ -379,7 +380,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 14,
-    backgroundColor: '#E0E7FF',
+    backgroundColor: featureThemes.profile.soft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -395,7 +396,7 @@ const styles = StyleSheet.create({
   },
   arrow: {
     fontSize: 30,
-    color: '#2563EB',
+    color: featureThemes.profile.primary,
   },
   streakCard: {
     backgroundColor: '#172554',
@@ -485,7 +486,7 @@ const styles = StyleSheet.create({
   },
   todayCircle: {
     borderWidth: 2,
-    borderColor: '#2563EB',
+    borderColor: featureThemes.profile.primary,
   },
   dayText: {
     fontSize: 18,
@@ -552,13 +553,13 @@ const styles = StyleSheet.create({
   logoutButton: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#2563EB',
+    borderColor: featureThemes.profile.primary,
     padding: 16,
     borderRadius: 12,
     alignItems: 'center',
   },
   logoutText: {
-    color: '#2563EB',
+    color: featureThemes.profile.primary,
     fontWeight: 'bold',
     fontSize: 14,
   },
