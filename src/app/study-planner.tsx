@@ -1,19 +1,29 @@
-
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useMemo, useState } from 'react';
 import {
-    Alert,
-    FlatList,
-    KeyboardAvoidingView,
-    Platform,
-    SafeAreaView,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  Alert,
+  ActivityIndicator,
+  FlatList,
+  KeyboardAvoidingView,
+  Platform,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from 'react-native';
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  getDocs,
+  orderBy,
+  query,
+  updateDoc,
+} from 'firebase/firestore';
+import { auth, db } from '../lib/firebase';
 
 type StudyTask = {
   id: string;
@@ -24,7 +34,11 @@ type StudyTask = {
   completed: boolean;
 };
 
-const STORAGE_KEY = '@my_career_study_planner';
+const tasksCollection = () => {
+  const user = auth.currentUser;
+  if (!user || !user.emailVerified) throw new Error('Please log in with a verified account.');
+  return collection(db, 'users', user.uid, 'studyTasks');
+};
 
 export default function StudyPlannerScreen() {
   const [tasks, setTasks] = useState<StudyTask[]>([]);
@@ -35,30 +49,23 @@ export default function StudyPlannerScreen() {
   const [filter, setFilter] = useState('All');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    loadTasks();
-  }, []);
+  const [saving, setSaving] = useState(false);
 
   const loadTasks = async () => {
     try {
-      const saved = await AsyncStorage.getItem(STORAGE_KEY);
-      if (saved) setTasks(JSON.parse(saved));
-    } catch {
-      Alert.alert('Error', 'Could not load your study plan.');
+      const snapshot = await getDocs(query(tasksCollection(), orderBy('date', 'asc')));
+      setTasks(snapshot.docs.map(item => ({ id: item.id, ...item.data() } as StudyTask)));
+    } catch (error) {
+      console.error('Study planner load failed:', error);
+      Alert.alert('Could not load tasks', 'Check your internet connection and Firebase security rules, then try again.');
     } finally {
       setLoading(false);
     }
   };
 
-  const saveTasks = async (updated: StudyTask[]) => {
-    setTasks(updated);
-    try {
-      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-    } catch {
-      Alert.alert('Error', 'Could not save your study plan.');
-    }
-  };
+  useEffect(() => {
+    loadTasks();
+  }, []);
 
   const clearForm = () => {
     setSubject('');
@@ -73,52 +80,46 @@ export default function StudyPlannerScreen() {
       Alert.alert('Missing details', 'Please enter a subject, topic and date.');
       return;
     }
-
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date.trim())) {
+    const dateValue = date.trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateValue)) {
       Alert.alert('Invalid date', 'Use YYYY-MM-DD format, for example 2026-12-15.');
       return;
     }
-
-    const parsedDate = new Date(`${date.trim()}T00:00:00`);
-    if (Number.isNaN(parsedDate.getTime()) ||
-        parsedDate.toISOString().slice(0, 10) !== date.trim()) {
+    const [year, month, day] = dateValue.split('-').map(Number);
+    const calendarDate = new Date(year, month - 1, day);
+    if (calendarDate.getFullYear() !== year || calendarDate.getMonth() !== month - 1 || calendarDate.getDate() !== day) {
       Alert.alert('Invalid date', 'Please enter a real calendar date.');
       return;
     }
-
-    if (time.trim() && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time.trim())) {
+    const timeValue = time.trim();
+    if (timeValue && !/^([01]\d|2[0-3]):[0-5]\d$/.test(timeValue)) {
       Alert.alert('Invalid time', 'Use 24-hour format, for example 14:30.');
       return;
     }
 
-    let updated: StudyTask[];
-
-    if (editingId) {
-      updated = tasks.map(task =>
-        task.id === editingId
-          ? { ...task, subject: subject.trim(), topic: topic.trim(),
-              date: date.trim(), time: time.trim() }
-          : task
-      );
-    } else {
-      const newTask: StudyTask = {
-        id: `${Date.now()}`,
+    setSaving(true);
+    try {
+      const data = {
         subject: subject.trim(),
         topic: topic.trim(),
-        date: date.trim(),
-        time: time.trim(),
-        completed: false,
+        date: dateValue,
+        time: timeValue,
+        ...(editingId ? {} : { completed: false }),
       };
-      updated = [...tasks, newTask];
+      if (editingId) {
+        await updateDoc(doc(tasksCollection(), editingId), data);
+      } else {
+        await addDoc(tasksCollection(), data);
+      }
+      await loadTasks();
+      clearForm();
+      Alert.alert('Saved!', editingId ? 'Your task was updated.' : 'Your study task was added to your account.');
+    } catch (error) {
+      console.error('Study planner save failed:', error);
+      Alert.alert('Could not save task', 'Please check your internet connection and Firebase security rules, then try again.');
+    } finally {
+      setSaving(false);
     }
-
-    updated.sort((a, b) =>
-      `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`)
-    );
-
-    await saveTasks(updated);
-    clearForm();
-    Alert.alert('Saved!', editingId ? 'Your task was updated.' : 'Your study task was added.');
   };
 
   const editTask = (task: StudyTask) => {
@@ -135,199 +136,112 @@ export default function StudyPlannerScreen() {
       {
         text: 'Delete',
         style: 'destructive',
-        onPress: () => saveTasks(tasks.filter(task => task.id !== id)),
+        onPress: async () => {
+          try {
+            await deleteDoc(doc(tasksCollection(), id));
+            setTasks(current => current.filter(task => task.id !== id));
+            if (editingId === id) clearForm();
+          } catch (error) {
+            console.error('Study planner delete failed:', error);
+            Alert.alert('Could not delete task', 'Please try again.');
+          }
+        },
       },
     ]);
   };
 
-  const toggleTask = (id: string) => {
-    saveTasks(tasks.map(task =>
-      task.id === id ? { ...task, completed: !task.completed } : task
-    ));
+  const toggleTask = async (task: StudyTask) => {
+    try {
+      await updateDoc(doc(tasksCollection(), task.id), { completed: !task.completed });
+      setTasks(current => current.map(item => item.id === task.id ? { ...item, completed: !item.completed } : item));
+    } catch (error) {
+      console.error('Study planner update failed:', error);
+      Alert.alert('Could not update task', 'Please check your connection and try again.');
+    }
   };
 
   const today = new Date();
-  const todayString = [
-    today.getFullYear(),
-    String(today.getMonth() + 1).padStart(2, '0'),
-    String(today.getDate()).padStart(2, '0'),
-  ].join('-');
-
+  const todayString = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'), String(today.getDate()).padStart(2, '0')].join('-');
   const weekEnd = new Date(today);
   weekEnd.setDate(today.getDate() + 6);
-  const weekEndString = [
-    weekEnd.getFullYear(),
-    String(weekEnd.getMonth() + 1).padStart(2, '0'),
-    String(weekEnd.getDate()).padStart(2, '0'),
-  ].join('-');
+  const weekEndString = [weekEnd.getFullYear(), String(weekEnd.getMonth() + 1).padStart(2, '0'), String(weekEnd.getDate()).padStart(2, '0')].join('-');
 
-  const filteredTasks = useMemo(() => {
-    return tasks.filter(task => {
-      if (filter === 'Today') return task.date === todayString;
-      if (filter === 'This Week') {
-        return task.date >= todayString && task.date <= weekEndString;
-      }
-      if (filter === 'Pending') return !task.completed;
-      if (filter === 'Completed') return task.completed;
-      return true;
-    });
-  }, [tasks, filter, todayString, weekEndString]);
+  const filteredTasks = useMemo(() => tasks.filter(task => {
+    if (filter === 'Today') return task.date === todayString;
+    if (filter === 'This Week') return task.date >= todayString && task.date <= weekEndString;
+    if (filter === 'Pending') return !task.completed;
+    if (filter === 'Completed') return task.completed;
+    return true;
+  }), [tasks, filter, todayString, weekEndString]);
 
   const completedCount = tasks.filter(task => task.completed).length;
-  const progress = tasks.length
-    ? Math.round((completedCount / tasks.length) * 100)
-    : 0;
+  const progress = tasks.length ? Math.round((completedCount / tasks.length) * 100) : 0;
 
   const renderTask = ({ item }: { item: StudyTask }) => (
     <View style={styles.taskCard}>
-      <TouchableOpacity
-        style={[styles.check, item.completed && styles.checked]}
-        onPress={() => toggleTask(item.id)}
-      >
+      <TouchableOpacity style={[styles.check, item.completed && styles.checked]} onPress={() => toggleTask(item)}>
         <Text style={styles.checkText}>{item.completed ? '✓' : ''}</Text>
       </TouchableOpacity>
-
       <View style={styles.taskInfo}>
-        <Text style={[styles.taskSubject, item.completed && styles.doneText]}>
-          {item.subject}
-        </Text>
-        <Text style={[styles.topic, item.completed && styles.doneText]}>
-          {item.topic}
-        </Text>
-        <Text style={styles.taskDate}>
-          📅 {item.date} {item.time ? `• ${item.time}` : ''}
-        </Text>
-        <Text style={styles.status}>
-          {item.completed ? 'Completed' : 'Pending'}
-        </Text>
+        <Text style={[styles.taskSubject, item.completed && styles.doneText]}>{item.subject}</Text>
+        <Text style={[styles.topic, item.completed && styles.doneText]}>{item.topic}</Text>
+        <Text style={styles.taskDate}>📅 {item.date} {item.time ? `• ${item.time}` : ''}</Text>
+        <Text style={styles.status}>{item.completed ? 'Completed' : 'Pending'}</Text>
       </View>
-
       <View style={styles.actions}>
-        <TouchableOpacity onPress={() => editTask(item)}>
-          <Text style={styles.edit}>Edit</Text>
-        </TouchableOpacity>
-        <TouchableOpacity onPress={() => deleteTask(item.id)}>
-          <Text style={styles.delete}>Delete</Text>
-        </TouchableOpacity>
+        <TouchableOpacity onPress={() => editTask(item)}><Text style={styles.edit}>Edit</Text></TouchableOpacity>
+        <TouchableOpacity onPress={() => deleteTask(item.id)}><Text style={styles.delete}>Delete</Text></TouchableOpacity>
       </View>
     </View>
   );
 
   return (
     <SafeAreaView style={styles.container}>
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView keyboardShouldPersistTaps="handled">
           <View style={styles.header}>
             <Text style={styles.headerTitle}>📚 Study Planner</Text>
-            <Text style={styles.headerSubtitle}>
-              Plan your learning. Achieve your goals.
-            </Text>
+            <Text style={styles.headerSubtitle}>Your study plan is saved securely to your account.</Text>
           </View>
-
           <View style={styles.progressCard}>
             <Text style={styles.sectionTitle}>Your Study Progress</Text>
             <Text style={styles.progressNumber}>{progress}%</Text>
-            <View style={styles.progressBackground}>
-              <View style={[styles.progressFill, { width: `${progress}%` }]} />
-            </View>
-            <Text style={styles.progressCaption}>
-              {completedCount} of {tasks.length} tasks completed
-            </Text>
+            <View style={styles.progressBackground}><View style={[styles.progressFill, { width: `${progress}%` }]} /></View>
+            <Text style={styles.progressCaption}>{completedCount} of {tasks.length} tasks completed</Text>
           </View>
-
           <View style={styles.formCard}>
-            <Text style={styles.sectionTitle}>
-              {editingId ? '✏️ Edit Study Task' : '➕ Add Study Task'}
-            </Text>
-
+            <Text style={styles.sectionTitle}>{editingId ? '✏️ Edit Study Task' : '➕ Add Study Task'}</Text>
             <Text style={styles.label}>Subject</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="e.g. Mathematics"
-              value={subject}
-              onChangeText={setSubject}
-            />
-
+            <TextInput style={styles.input} placeholder="e.g. Mathematics" value={subject} onChangeText={setSubject} />
             <Text style={styles.label}>Topic or Task</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="e.g. Complete Chapter 3"
-              value={topic}
-              onChangeText={setTopic}
-            />
-
+            <TextInput style={styles.input} placeholder="e.g. Complete Chapter 3" value={topic} onChangeText={setTopic} />
             <Text style={styles.label}>Study Date (YYYY-MM-DD)</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="2026-12-15"
-              value={date}
-              onChangeText={setDate}
-              autoCapitalize="none"
-            />
-
+            <TextInput style={styles.input} placeholder="2026-12-15" value={date} onChangeText={setDate} autoCapitalize="none" />
             <Text style={styles.label}>Study Time (optional, 24-hour format)</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="e.g. 14:30"
-              value={time}
-              onChangeText={setTime}
-            />
-
-            <TouchableOpacity style={styles.addButton} onPress={addOrUpdateTask}>
-              <Text style={styles.addButtonText}>
-                {editingId ? 'Update Task' : 'Add to Study Plan'}
-              </Text>
+            <TextInput style={styles.input} placeholder="e.g. 14:30" value={time} onChangeText={setTime} />
+            <TouchableOpacity style={[styles.addButton, saving && styles.disabled]} onPress={addOrUpdateTask} disabled={saving}>
+              {saving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.addButtonText}>{editingId ? 'Update Task' : 'Add to Study Plan'}</Text>}
             </TouchableOpacity>
-
-            {editingId && (
-              <TouchableOpacity style={styles.cancelButton} onPress={clearForm}>
-                <Text style={styles.cancelText}>Cancel Editing</Text>
-              </TouchableOpacity>
-            )}
+            {editingId && <TouchableOpacity style={styles.cancelButton} onPress={clearForm}><Text style={styles.cancelText}>Cancel Editing</Text></TouchableOpacity>}
           </View>
-
           <View style={styles.listSection}>
             <Text style={styles.sectionTitle}>My Study Schedule</Text>
-
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
               {['All', 'Today', 'This Week', 'Pending', 'Completed'].map(item => (
-                <TouchableOpacity
-                  key={item}
-                  style={[styles.filter, filter === item && styles.activeFilter]}
-                  onPress={() => setFilter(item)}
-                >
-                  <Text style={[styles.filterText, filter === item && styles.activeFilterText]}>
-                    {item}
-                  </Text>
+                <TouchableOpacity key={item} style={[styles.filter, filter === item && styles.activeFilter]} onPress={() => setFilter(item)}>
+                  <Text style={[styles.filterText, filter === item && styles.activeFilterText]}>{item}</Text>
                 </TouchableOpacity>
               ))}
             </ScrollView>
-
-            {loading ? (
-              <Text style={styles.empty}>Loading your study plan...</Text>
-            ) : filteredTasks.length === 0 ? (
-              <Text style={styles.empty}>
-                No study tasks here yet. Add your first task above!
-              </Text>
+            {loading ? <ActivityIndicator style={{ padding: 24 }} color="#2563EB" /> : filteredTasks.length === 0 ? (
+              <Text style={styles.empty}>No study tasks here yet. Add your first task above!</Text>
             ) : (
-              <FlatList
-                data={filteredTasks}
-                renderItem={renderTask}
-                keyExtractor={item => item.id}
-                scrollEnabled={false}
-              />
+              <FlatList data={filteredTasks} renderItem={renderTask} keyExtractor={item => item.id} scrollEnabled={false} />
             )}
           </View>
-
           <View style={styles.tipCard}>
             <Text style={styles.tipTitle}>💡 Study Tip</Text>
-            <Text style={styles.tipText}>
-              Break big topics into smaller tasks. A little progress every day
-              can make a big difference!
-            </Text>
+            <Text style={styles.tipText}>Break big topics into smaller tasks. A little progress every day can make a big difference!</Text>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -340,10 +254,7 @@ const styles = StyleSheet.create({
   header: { backgroundColor: '#172554', padding: 24, paddingTop: 30 },
   headerTitle: { color: '#FFFFFF', fontSize: 26, fontWeight: 'bold' },
   headerSubtitle: { color: '#DCE5FF', marginTop: 7, fontSize: 14 },
-  progressCard: {
-    backgroundColor: '#FFFFFF', margin: 16, padding: 18,
-    borderRadius: 16,
-  },
+  progressCard: { backgroundColor: '#FFFFFF', margin: 16, padding: 18, borderRadius: 16 },
   sectionTitle: { fontSize: 18, fontWeight: 'bold', color: '#172554', marginBottom: 14 },
   progressNumber: { fontSize: 30, fontWeight: 'bold', color: '#2563EB', marginBottom: 10 },
   progressBackground: { height: 10, backgroundColor: '#E5E7EB', borderRadius: 10, overflow: 'hidden' },
@@ -351,11 +262,9 @@ const styles = StyleSheet.create({
   progressCaption: { color: '#64748B', marginTop: 9 },
   formCard: { backgroundColor: '#FFFFFF', marginHorizontal: 16, padding: 18, borderRadius: 16 },
   label: { color: '#334155', fontWeight: '600', marginBottom: 7, marginTop: 10 },
-  input: {
-    backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1',
-    borderRadius: 10, padding: 13, fontSize: 15, color: '#172554',
-  },
+  input: { backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 13, fontSize: 15, color: '#172554' },
   addButton: { backgroundColor: '#2563EB', padding: 15, borderRadius: 10, alignItems: 'center', marginTop: 18 },
+  disabled: { opacity: 0.65 },
   addButtonText: { color: '#FFFFFF', fontWeight: 'bold', fontSize: 15 },
   cancelButton: { alignItems: 'center', padding: 12 },
   cancelText: { color: '#64748B', fontWeight: '600' },
