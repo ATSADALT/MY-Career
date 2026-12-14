@@ -1,3 +1,4 @@
+import { featureThemes } from '../lib/featureThemes';
 
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -762,7 +763,7 @@ const styles = StyleSheet.create({
   section: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#4338CA',
+    color: featureThemes.resume.primary,
     marginTop: 15,
     marginBottom: 10,
   },
@@ -806,7 +807,7 @@ const styles = StyleSheet.create({
     minHeight: 85,
   },
   addButton: {
-    backgroundColor: '#EEF2FF',
+    backgroundColor: featureThemes.resume.soft,
     borderWidth: 1,
     borderColor: '#A5B4FC',
     padding: 14,
@@ -815,7 +816,7 @@ const styles = StyleSheet.create({
     marginTop: 15,
   },
   addButtonText: {
-    color: '#4338CA',
+    color: featureThemes.resume.primary,
     fontSize: 14,
     fontWeight: 'bold',
   },
@@ -833,7 +834,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   button: {
-    backgroundColor: '#4338CA',
+    backgroundColor: featureThemes.resume.primary,
     padding: 17,
     borderRadius: 12,
     alignItems: 'center',
