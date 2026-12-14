@@ -29,11 +29,19 @@ type Application = {
   notes: string;
 };
 
+const getLocalDate = () => {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
 const emptyForm = {
   title: '',
   company: '',
   location: '',
-  date: new Date().toISOString().slice(0, 10),
+  date: getLocalDate(),
   status: 'Applied',
   interviewDate: '',
   notes: '',
