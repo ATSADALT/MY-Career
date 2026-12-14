@@ -1,0 +1,17 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // A signed-in student can access only documents inside their own user record.
+    match /users/{userId} {
+      allow read, create, update, delete: if request.auth != null
+        && request.auth.uid == userId
+        && request.auth.token.email_verified == true;
+
+      match /{document=**} {
+        allow read, create, update, delete: if request.auth != null
+          && request.auth.uid == userId
+          && request.auth.token.email_verified == true;
+      }
+    }
+  }
+}
