@@ -1,148 +1,186 @@
-import { Image } from 'expo-image';
 import * as SplashScreen from 'expo-splash-screen';
-import { useState } from 'react';
-import { Dimensions, StyleSheet, View } from 'react-native';
-import Animated, { Easing, Keyframe } from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
+import { useEffect, useRef, useState } from 'react';
+import {
+  Animated,
+  Easing,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 
-const INITIAL_SCALE_FACTOR = Dimensions.get('screen').height / 90;
-const DURATION = 600;
+type AnimatedSplashOverlayProps = {
+  isAppReady: boolean;
+};
 
-export function AnimatedSplashOverlay() {
-  const [animate, setAnimate] = useState(false);
+export function AnimatedSplashOverlay({
+  isAppReady,
+}: AnimatedSplashOverlayProps) {
   const [visible, setVisible] = useState(true);
+  const capMotion = useRef(new Animated.Value(0)).current;
+  const logoScale = useRef(new Animated.Value(0.72)).current;
+  const logoOpacity = useRef(new Animated.Value(0)).current;
+  const overlayOpacity = useRef(new Animated.Value(1)).current;
+
+  // Keep the graduation cap gently floating while the app prepares.
+  useEffect(() => {
+    const floating = Animated.loop(
+      Animated.sequence([
+        Animated.timing(capMotion, {
+          toValue: 1,
+          duration: 520,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: false,
+        }),
+        Animated.timing(capMotion, {
+          toValue: 0,
+          duration: 520,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: false,
+        }),
+      ])
+    );
+
+    floating.start();
+    return () => floating.stop();
+  }, [capMotion]);
+
+  // Reveal the brand, then fade the intro away once authentication is ready.
+  useEffect(() => {
+    if (!isAppReady) return;
+
+    SplashScreen.hideAsync().catch(() => undefined);
+
+    Animated.parallel([
+      Animated.spring(logoScale, {
+        toValue: 1,
+        damping: 11,
+        stiffness: 125,
+        mass: 0.8,
+        useNativeDriver: false,
+      }),
+      Animated.timing(logoOpacity, {
+        toValue: 1,
+        duration: 500,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: false,
+      }),
+    ]).start();
+
+    const hideTimer = setTimeout(() => {
+      Animated.timing(overlayOpacity, {
+        toValue: 0,
+        duration: 480,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: false,
+      }).start(({ finished }) => {
+        if (finished) setVisible(false);
+      });
+    }, 1850);
+
+    return () => clearTimeout(hideTimer);
+  }, [isAppReady, logoOpacity, logoScale, overlayOpacity]);
 
   if (!visible) return null;
 
-  const splashKeyframe = new Keyframe({
-    0: {
-      transform: [{ scale: 1 }],
-      opacity: 1,
-    },
-    20: {
-      opacity: 1,
-    },
-    70: {
-      opacity: 0,
-      easing: Easing.elastic(0.7),
-    },
-    100: {
-      opacity: 0,
-      transform: [{ scale: 1 }],
-      easing: Easing.elastic(0.7),
-    },
+  const capTranslateY = capMotion.interpolate({
+    inputRange: [0, 1],
+    outputRange: [5, -9],
+  });
+  const capRotate = capMotion.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['-10deg', '10deg'],
   });
 
-  const image = <Image style={styles.image} source={require('@/assets/images/expo-logo.png')} />;
-
-  return animate ? (
-    <Animated.View
-      entering={splashKeyframe.duration(DURATION).withCallback((finished) => {
-        'worklet';
-        if (finished) {
-          scheduleOnRN(setVisible, false);
-        }
-      })}
-      style={styles.splashOverlay}>
-      {image}
-    </Animated.View>
-  ) : (
-    <View
-      onLayout={() => {
-        SplashScreen.hideAsync().finally(() => {
-          setAnimate(true);
-        });
-      }}
-      style={styles.splashOverlay}>
-      {image}
-    </View>
-  );
-}
-
-const keyframe = new Keyframe({
-  0: {
-    transform: [{ scale: INITIAL_SCALE_FACTOR }],
-  },
-  100: {
-    transform: [{ scale: 1 }],
-    easing: Easing.elastic(0.7),
-  },
-});
-
-const logoKeyframe = new Keyframe({
-  0: {
-    transform: [{ scale: 1.3 }],
-    opacity: 0,
-  },
-  40: {
-    transform: [{ scale: 1.3 }],
-    opacity: 0,
-    easing: Easing.elastic(0.7),
-  },
-  100: {
-    opacity: 1,
-    transform: [{ scale: 1 }],
-    easing: Easing.elastic(0.7),
-  },
-});
-
-const glowKeyframe = new Keyframe({
-  0: {
-    transform: [{ rotateZ: '0deg' }],
-  },
-  100: {
-    transform: [{ rotateZ: '7200deg' }],
-  },
-});
-
-export function AnimatedIcon() {
   return (
-    <View style={styles.iconContainer}>
-      <Animated.View entering={glowKeyframe.duration(60 * 1000 * 4)} style={styles.glow}>
-        <Image style={styles.glow} source={require('@/assets/images/logo-glow.png')} />
-      </Animated.View>
+    <Animated.View
+      pointerEvents="auto"
+      accessibilityRole="progressbar"
+      accessibilityLabel="Loading My Career"
+      style={[styles.splashOverlay, { opacity: overlayOpacity }]}
+    >
+      <View style={styles.brand}>
+        <Animated.View
+          style={[
+            styles.capWrap,
+            {
+              opacity: logoOpacity,
+              transform: [
+                { translateY: capTranslateY },
+                { rotate: capRotate },
+                { scale: logoScale },
+              ],
+            },
+          ]}
+        >
+          <Text style={styles.cap} accessibilityLabel="Graduation hat">
+            🎓
+          </Text>
+        </Animated.View>
 
-      <Animated.View entering={keyframe.duration(DURATION)} style={styles.background} />
-      <Animated.View style={styles.imageContainer} entering={logoKeyframe.duration(DURATION)}>
-        <Image style={styles.image} source={require('@/assets/images/expo-logo.png')} />
-      </Animated.View>
-    </View>
+        <Animated.Text style={[styles.title, { opacity: logoOpacity }]}>
+          MY CAREER
+        </Animated.Text>
+        <Animated.Text style={[styles.tagline, { opacity: logoOpacity }]}>
+          YOUR FUTURE STARTS HERE
+        </Animated.Text>
+        <View style={styles.loadingTrack}>
+          <View style={styles.loadingBar} />
+        </View>
+      </View>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  imageContainer: {
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  glow: {
-    width: 201,
-    height: 201,
-    position: 'absolute',
-  },
-  iconContainer: {
-    justifyContent: 'center',
-    alignItems: 'center',
-    width: 128,
-    height: 128,
-    zIndex: 100,
-  },
-  image: {
-    width: 76,
-    height: 71,
-  },
-  background: {
-    borderRadius: 40,
-    experimental_backgroundImage: `linear-gradient(180deg, #3C9FFE, #0274DF)`,
-    width: 128,
-    height: 128,
-    position: 'absolute',
-  },
   splashOverlay: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: '#208AEF',
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: '#061747',
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 1000,
+    elevation: 1000,
+  },
+  brand: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 28,
+  },
+  capWrap: {
+    width: 116,
+    height: 112,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  cap: {
+    fontSize: 86,
+    lineHeight: 104,
+  },
+  title: {
+    color: '#FFFFFF',
+    fontSize: 29,
+    fontWeight: '900',
+    letterSpacing: 3,
+  },
+  tagline: {
+    color: '#C7D2FE',
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 2.4,
+    marginTop: 10,
+  },
+  loadingTrack: {
+    width: 112,
+    height: 3,
+    borderRadius: 3,
+    backgroundColor: '#263B70',
+    overflow: 'hidden',
+    marginTop: 28,
+  },
+  loadingBar: {
+    width: '62%',
+    height: '100%',
+    borderRadius: 3,
+    backgroundColor: '#A5B4FC',
   },
 });
