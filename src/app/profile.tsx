@@ -1,18 +1,17 @@
 import { featureThemes } from '../lib/featureThemes';
 
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { Alert } from 'react-native';
 import { signOut } from 'firebase/auth';
-import { auth, db } from '../lib/firebase';
 import { collection, getDocs } from 'firebase/firestore';
+import { useCallback, useState } from 'react';
 import {
-    ScrollView,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  Alert, Platform, ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View
 } from 'react-native';
+import { auth, db } from '../lib/firebase';
 
 type StudyTask = {
   id: string;
@@ -77,15 +76,68 @@ function calculateStreak(dates: string[]) {
 export default function ProfileScreen() {
   const [tasks, setTasks] = useState<StudyTask[]>([]);
 
+  // Logout handler for both website and Android
+  const handleLogout = async () => {
+    const performLogout = async () => {
+      try {
+        await signOut(auth);
+        setTasks([]);
+        router.replace('/login');
+      } catch (error) {
+        console.error('Logout error:', error);
+        Alert.alert('Logout failed', 'Please try again.');
+      }
+    };
+
+    if (Platform.OS === 'web') {
+      const confirmed = window.confirm(
+        'Are you sure you want to log out?'
+      );
+
+      if (confirmed) {
+        await performLogout();
+      }
+
+      return;
+    }
+
+    Alert.alert(
+      'Log out',
+      'Are you sure you want to log out?',
+      [
+        {
+          text: 'Cancel',
+          style: 'cancel',
+        },
+        {
+          text: 'Log out',
+          style: 'destructive',
+          onPress: () => {
+            void performLogout();
+          },
+        },
+      ]
+    );
+  };
+
   const loadTasks = useCallback(async () => {
     try {
       const user = auth.currentUser;
+
       if (!user || !user.emailVerified) {
         setTasks([]);
         return;
       }
-      const snapshot = await getDocs(collection(db, 'users', user.uid, 'studyTasks'));
-      setTasks(snapshot.docs.map(item => ({ id: item.id, ...item.data() } as StudyTask)));
+
+      const snapshot = await getDocs(
+        collection(db, 'users', user.uid, 'studyTasks')
+      );
+
+      setTasks(
+        snapshot.docs.map(
+          item => ({ id: item.id, ...item.data() } as StudyTask)
+        )
+      );
     } catch (error) {
       console.error('Could not load study tasks:', error);
       setTasks([]);
@@ -102,8 +154,11 @@ export default function ProfileScreen() {
 
   const completedDates = completedTasks
     .map(task => task.date)
-    .filter(date => typeof date === 'string' &&
-      /^\d{4}-\d{2}-\d{2}$/.test(date));
+    .filter(
+      date =>
+        typeof date === 'string' &&
+        /^\d{4}-\d{2}-\d{2}$/.test(date)
+    );
 
   const streak = calculateStreak(completedDates);
   const today = localDate(new Date());
@@ -204,7 +259,9 @@ export default function ProfileScreen() {
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.sectionTitle}>📅 Weekly Study Activity</Text>
+        <Text style={styles.sectionTitle}>
+          📅 Weekly Study Activity
+        </Text>
 
         <Text style={styles.description}>
           Days when you completed at least one study task.
@@ -261,6 +318,7 @@ export default function ProfileScreen() {
                 <Text style={styles.achievementTitle}>
                   {item.title}
                 </Text>
+
                 <Text style={styles.description}>
                   {item.description}
                 </Text>
@@ -280,20 +338,28 @@ export default function ProfileScreen() {
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.sectionTitle}>📊 Learning Statistics</Text>
+        <Text style={styles.sectionTitle}>
+          📊 Learning Statistics
+        </Text>
 
         <View style={styles.statRow}>
-          <Text style={styles.statLabelDark}>Completed study tasks</Text>
+          <Text style={styles.statLabelDark}>
+            Completed study tasks
+          </Text>
           <Text style={styles.value}>{completedTasks.length}</Text>
         </View>
 
         <View style={styles.statRow}>
-          <Text style={styles.statLabelDark}>Study days recorded</Text>
+          <Text style={styles.statLabelDark}>
+            Study days recorded
+          </Text>
           <Text style={styles.value}>{streak.unique.length}</Text>
         </View>
 
         <View style={styles.statRow}>
-          <Text style={styles.statLabelDark}>Best study streak</Text>
+          <Text style={styles.statLabelDark}>
+            Best study streak
+          </Text>
           <Text style={styles.value}>{streak.best} days</Text>
         </View>
       </View>
@@ -302,28 +368,17 @@ export default function ProfileScreen() {
         style={styles.logoutButton}
         onPress={() => router.push('/personal-information' as never)}
       >
-        <Text style={styles.logoutText}>Manage Account & Personal Information</Text>
+        <Text style={styles.logoutText}>
+          Manage Account & Personal Information
+        </Text>
       </TouchableOpacity>
 
+      {/* Logout button */}
       <TouchableOpacity
         style={[styles.logoutButton, styles.signOutButton]}
-        onPress={() => {
-          Alert.alert('Log out', 'Are you sure you want to log out?', [
-            { text: 'Cancel', style: 'cancel' },
-            {
-              text: 'Log out',
-              style: 'destructive',
-              onPress: async () => {
-                try {
-                  await signOut(auth);
-                  router.replace('/login');
-                } catch {
-                  Alert.alert('Unable to log out', 'Please try again.');
-                }
-              },
-            },
-          ]);
-        }}
+        onPress={handleLogout}
+        accessibilityRole="button"
+        accessibilityLabel="Log out"
       >
         <Text style={styles.signOutText}>Log Out</Text>
       </TouchableOpacity>

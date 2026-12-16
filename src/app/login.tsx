@@ -1,7 +1,6 @@
 import { router } from 'expo-router';
 import {
   sendEmailVerification,
-  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut,
 } from 'firebase/auth';
@@ -115,32 +114,10 @@ export default function LoginScreen() {
     }
   };
 
-  const handleForgotPassword = async () => {
+  // Navigate to the separate Forgot Password screen.
+  const handleForgotPassword = () => {
     setError('');
-
-    if (!normalizedEmail) {
-      setError('Enter your email address first.');
-      return;
-    }
-
-    if (!isValidEmail(normalizedEmail)) {
-      setError('Please enter a valid email address.');
-      return;
-    }
-
-    try {
-      await sendPasswordResetEmail(auth, normalizedEmail);
-
-      Alert.alert(
-        'Email sent',
-        'If an account exists for this email, you will receive a password reset link.'
-      );
-    } catch {
-      Alert.alert(
-        'Unable to send email',
-        'Please check your email address and try again.'
-      );
-    }
+    router.push('/forgot-password');
   };
 
   return (
@@ -207,6 +184,7 @@ export default function LoginScreen() {
       <TouchableOpacity
         style={styles.forgotContainer}
         onPress={handleForgotPassword}
+        accessibilityRole="button"
       >
         <Text style={styles.forgotText}>Forgot Password?</Text>
       </TouchableOpacity>
@@ -228,9 +206,7 @@ export default function LoginScreen() {
           Don't have an account?{' '}
         </Text>
 
-        <TouchableOpacity
-          onPress={() => router.push('/signup')}
-        >
+        <TouchableOpacity onPress={() => router.push('/signup')}>
           <Text style={styles.link}>Sign Up</Text>
         </TouchableOpacity>
       </View>
