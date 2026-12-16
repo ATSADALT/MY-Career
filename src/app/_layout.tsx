@@ -62,50 +62,51 @@ export default function RootLayout() {
     }
   }, [user, authReady, segments, router]);
 
-  if (!authReady) return <AnimatedSplashOverlay />;
-
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <Stack
-  screenOptions={{
-    headerShown: false,
-    animation: 'fade',
-    animationDuration: 350,
-  }}
->
-        {/* Main screens */}
-        <Stack.Screen name="index" />
-        <Stack.Screen name="profile" />
-        <Stack.Screen name="personal-information" />
-        <Stack.Screen name="explore" />
+      {authReady ? (
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            animation: 'fade',
+            animationDuration: 350,
+          }}
+        >
+          {/* Main screens */}
+          <Stack.Screen name="index" />
+          <Stack.Screen name="profile" />
+          <Stack.Screen name="personal-information" />
+          <Stack.Screen name="explore" />
 
-        {/* Authentication screens */}
-        <Stack.Screen name="login" />
-        <Stack.Screen name="signup" />
-        <Stack.Screen name="forgot-password" />
+          {/* Authentication screens */}
+          <Stack.Screen name="login" />
+          <Stack.Screen name="signup" />
+          <Stack.Screen name="forgot-password" />
 
-        {/* Career features */}
-        <Stack.Screen name="career-guide" />
-        <Stack.Screen name="career-aptitude" />
-        <Stack.Screen name="career-opportunities" />
-        <Stack.Screen name="student-dashboard" />
-        <Stack.Screen name="study-planner" />
-        <Stack.Screen name="resume-builder" />
-        <Stack.Screen name="resume-templates" />
-        <Stack.Screen name="resume-preview" />
+          {/* Career features */}
+          <Stack.Screen name="career-guide" />
+          <Stack.Screen name="career-aptitude" />
+          <Stack.Screen name="career-opportunities" />
+          <Stack.Screen name="student-dashboard" />
+          <Stack.Screen name="study-planner" />
+          <Stack.Screen name="resume-builder" />
+          <Stack.Screen name="resume-templates" />
+          <Stack.Screen name="resume-preview" />
 
-        {/* Learning and development */}
-        <Stack.Screen name="skill-development" />
-        <Stack.Screen name="learning-resources" />
-        <Stack.Screen name="interview-prep" />
-        <Stack.Screen name="my-progress" />
+          {/* Learning and development */}
+          <Stack.Screen name="skill-development" />
+          <Stack.Screen name="learning-resources" />
+          <Stack.Screen name="interview-prep" />
+          <Stack.Screen name="my-progress" />
 
-        {/* Job features */}
-        <Stack.Screen name="find-jobs" />
-        <Stack.Screen name="job-tracker" />
-        <Stack.Screen name="notifications" />
-      </Stack>
+          {/* Job features */}
+          <Stack.Screen name="find-jobs" />
+          <Stack.Screen name="job-tracker" />
+          <Stack.Screen name="notifications" />
+        </Stack>
+      ) : null}
+
+      <AnimatedSplashOverlay isAppReady={authReady} />
     </ThemeProvider>
   );
 }
