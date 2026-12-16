@@ -1,17 +1,17 @@
 import { featureThemes } from '../lib/featureThemes';
 
-import AsyncStorage from '../lib/userStorage';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
-    SafeAreaView,
-    ScrollView,
-    StatusBar,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  SafeAreaView,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
+import AsyncStorage from '../lib/userStorage';
 
 const SKILLS_KEY = '@my_career_skill_progress';
 const JOBS_KEY = '@my_career_saved_jobs';
@@ -34,6 +34,14 @@ const initialStats: DashboardStats = {
 
 export default function StudentDashboard() {
   const router = useRouter();
+
+  const handleBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/');
+    }
+  };
   const [stats, setStats] = useState(initialStats);
   const [loading, setLoading] = useState(true);
 
@@ -140,9 +148,11 @@ export default function StudentDashboard() {
         <View style={styles.header}>
           <TouchableOpacity
             style={styles.backButton}
-            onPress={() => router.replace('/')}
+            onPress={handleBack}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
           >
-            <Text style={styles.backText}>← Home</Text>
+            <Text style={styles.backText}>← Back</Text>
           </TouchableOpacity>
 
           <Text style={styles.eyebrow}>YOUR PERSONAL OVERVIEW</Text>
@@ -314,13 +324,19 @@ const styles = StyleSheet.create({
   },
   backButton: {
     alignSelf: 'flex-start',
-    paddingVertical: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 42,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
     marginBottom: 18,
+    borderRadius: 12,
+    backgroundColor: '#E2E8F0',
   },
   backText: {
-    color: '#4338CA',
-    fontSize: 14,
-    fontWeight: '700',
+    color: '#1E293B',
+    fontSize: 16,
+    fontWeight: '600',
   },
   eyebrow: {
     color: '#6366F1',

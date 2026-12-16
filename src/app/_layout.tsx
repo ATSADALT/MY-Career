@@ -67,7 +67,13 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <AnimatedSplashOverlay />
-      <Stack screenOptions={{ headerShown: false }}>
+      <Stack
+  screenOptions={{
+    headerShown: false,
+    animation: 'fade',
+    animationDuration: 350,
+  }}
+>
         {/* Main screens */}
         <Stack.Screen name="index" />
         <Stack.Screen name="profile" />

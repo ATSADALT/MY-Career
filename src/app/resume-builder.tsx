@@ -3,15 +3,15 @@ import { featureThemes } from '../lib/featureThemes';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import {
-    Alert,
-    KeyboardAvoidingView,
-    Platform,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from 'react-native';
 
 type Education = {
@@ -117,6 +117,14 @@ function createCertification(): Certification {
 }
 
 export default function ResumeBuilder() {
+  const handleBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/');
+    }
+  };
+
   const router = useRouter();
 
   const [personal, setPersonal] = useState({
@@ -322,6 +330,15 @@ export default function ResumeBuilder() {
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
       >
+        <Pressable
+          style={styles.backButton}
+          onPress={handleBack}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+        >
+          <Text style={styles.backButtonText}>← Back</Text>
+        </Pressable>
+
         <Text style={styles.heading}>
           Professional Resume Builder
         </Text>
@@ -731,6 +748,21 @@ export default function ResumeBuilder() {
 }
 
 const styles = StyleSheet.create({
+  backButton: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#E2E8F0',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+    marginBottom: 14,
+  },
+  backButtonText: {
+    color: '#172554',
+    fontSize: 16,
+    fontWeight: '600',
+  },
   keyboardContainer: {
     flex: 1,
   },

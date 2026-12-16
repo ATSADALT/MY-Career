@@ -1,15 +1,16 @@
-import { featureThemes } from '../lib/featureThemes';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import {
-    Alert,
-    Linking,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  Alert,
+  Linking,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from 'react-native';
+import { featureThemes } from '../lib/featureThemes';
 
 const eventSources = [
   {
@@ -77,6 +78,14 @@ const categories = [
 
 export default function HackathonsEventsScreen() {
   const [search, setSearch] = useState('');
+
+  const handleBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/');
+    }
+  };
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [savedEvents, setSavedEvents] = useState<string[]>([]);
 
@@ -110,6 +119,15 @@ export default function HackathonsEventsScreen() {
 
   return (
     <ScrollView style={styles.container}>
+      <TouchableOpacity
+        style={styles.backButton}
+        onPress={handleBack}
+        accessibilityRole="button"
+        accessibilityLabel="Go back"
+      >
+        <Text style={styles.backButtonText}>← Back</Text>
+      </TouchableOpacity>
+
       <View style={styles.header}>
         <Text style={styles.headerIcon}>🏆</Text>
         <Text style={styles.headerTitle}>Hackathons & Events</Text>
@@ -240,6 +258,24 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#F5F7FB',
+  },
+  backButton: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: 18,
+    marginTop: 12,
+    marginBottom: 8,
+    minHeight: 42,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    backgroundColor: '#E2E8F0',
+  },
+  backButtonText: {
+    color: '#1E293B',
+    fontSize: 16,
+    fontWeight: '600',
   },
   header: {
     backgroundColor: featureThemes.hackathons.primary,

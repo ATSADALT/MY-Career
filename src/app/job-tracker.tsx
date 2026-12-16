@@ -1,19 +1,19 @@
 import { featureThemes } from '../lib/featureThemes';
 
-import AsyncStorage from '../lib/userStorage';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
-    Alert,
-    Pressable,
-    SafeAreaView,
-    ScrollView,
-    StatusBar,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
+  Alert,
+  Pressable,
+  SafeAreaView,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from 'react-native';
+import AsyncStorage from '../lib/userStorage';
 
 const STORAGE_KEY = '@my_career_application_tracker';
 
@@ -196,12 +196,14 @@ export default function JobTrackerScreen() {
             onPress={() => {
               if (showForm) {
                 setShowForm(false);
-              } else {
+              } else if (router.canGoBack()) {
                 router.back();
+              } else {
+                router.replace('/');
               }
             }}
           >
-            <Text style={styles.back}>‹ Back</Text>
+            <Text style={styles.back}>← Back</Text>
           </Pressable>
 
           <Text style={styles.smallTitle}>MY CAREER</Text>
@@ -479,10 +481,16 @@ const styles = StyleSheet.create({
     paddingBottom: 20,
   },
   back: {
-    color: featureThemes.jobTracker.primary,
-    fontSize: 16,
-    fontWeight: 'bold',
+    alignSelf: 'flex-start',
+    backgroundColor: '#E5E7EB',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    color: '#1F2937',
+    fontSize: 15,
+    fontWeight: '700',
     marginBottom: 20,
+    overflow: 'hidden',
   },
   smallTitle: {
     color: featureThemes.jobTracker.primary,

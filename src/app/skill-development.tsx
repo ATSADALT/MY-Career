@@ -1,17 +1,17 @@
 import { featureThemes } from '../lib/featureThemes';
 
-import AsyncStorage from '../lib/userStorage';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
-    Alert,
-    SafeAreaView,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  Alert,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
+import AsyncStorage from '../lib/userStorage';
 
 const STORAGE_KEY = '@my_career_skill_progress';
 
@@ -569,9 +569,12 @@ export default function SkillsDevelopmentScreen() {
         <View style={styles.header}>
           <TouchableOpacity
             style={styles.backButton}
-            onPress={() => router.back()}
+            onPress={() => {
+              if (router.canGoBack()) router.back();
+              else router.replace('/');
+            }}
           >
-            <Text style={styles.backText}>‹  Back</Text>
+            <Text style={styles.backText}>← Back</Text>
           </TouchableOpacity>
 
           <Text style={styles.smallHeading}>MY CAREER</Text>
@@ -717,14 +720,13 @@ const styles = StyleSheet.create({
   },
   backButton: {
     alignSelf: 'flex-start',
+    backgroundColor: '#E5E7EB',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
     marginBottom: 22,
-    paddingVertical: 5,
   },
-  backText: {
-    color: featureThemes.skills.primary,
-    fontSize: 16,
-    fontWeight: '700',
-  },
+  backText: { color: '#1F2937', fontSize: 15, fontWeight: '700' },
   smallHeading: {
     color: featureThemes.skills.primary,
     fontSize: 13,

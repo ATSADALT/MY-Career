@@ -1,17 +1,19 @@
 import { featureThemes } from '../lib/featureThemes';
-
 import AsyncStorage from '../lib/userStorage';
+
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
+
 import {
-    ActivityIndicator,
-    Alert,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  Alert,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
+
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 const SKILLS_KEY = '@my_career_skill_progress';
@@ -29,6 +31,7 @@ export default function MyProgressScreen() {
   const [completedQuestions, setCompletedQuestions] = useState(0);
   const [savedQuestions, setSavedQuestions] = useState(0);
 
+  // Load all progress information
   const loadProgress = useCallback(async () => {
     try {
       const [skillsData, jobsData, interviewData] =
@@ -41,7 +44,10 @@ export default function MyProgressScreen() {
       // Skills Development progress
       if (skillsData) {
         const skills = JSON.parse(skillsData);
-        setCompletedLessons(Array.isArray(skills) ? skills.length : 0);
+
+        setCompletedLessons(
+          Array.isArray(skills) ? skills.length : 0
+        );
       } else {
         setCompletedLessons(0);
       }
@@ -80,6 +86,7 @@ export default function MyProgressScreen() {
       }
     } catch (error) {
       console.log('Could not load progress:', error);
+
       Alert.alert(
         'Progress unavailable',
         'Some progress information could not be loaded.'
@@ -96,9 +103,12 @@ export default function MyProgressScreen() {
     }, [loadProgress])
   );
 
+  // Calculate percentages
   const skillPercentage = Math.min(
     100,
-    Math.round((completedLessons / TOTAL_SKILL_LESSONS) * 100)
+    Math.round(
+      (completedLessons / TOTAL_SKILL_LESSONS) * 100
+    )
   );
 
   const interviewPercentage = Math.min(
@@ -115,10 +125,17 @@ export default function MyProgressScreen() {
     }
   };
 
+  
+
+  // Loading screen
   if (loading) {
     return (
       <SafeAreaView style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#4338CA" />
+        <ActivityIndicator
+          size="large"
+          color="#4338CA"
+        />
+
         <Text style={styles.loadingText}>
           Loading your progress...
         </Text>
@@ -132,17 +149,24 @@ export default function MyProgressScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
+
         {/* Header */}
         <View style={styles.header}>
+
+          {/* Updated Back Button */}
           <TouchableOpacity
             style={styles.backButton}
             onPress={handleBack}
             activeOpacity={0.7}
+           
+          
           >
             <Text style={styles.backText}>← Back</Text>
           </TouchableOpacity>
 
-          <Text style={styles.eyebrow}>MY CAREER</Text>
+          <Text style={styles.eyebrow}>
+            MY CAREER
+          </Text>
 
           <Text style={styles.title}>
             My Progress 📈
@@ -151,10 +175,12 @@ export default function MyProgressScreen() {
           <Text style={styles.subtitle}>
             Keep track of your learning and career preparation journey.
           </Text>
+
         </View>
 
         {/* Main Summary */}
         <View style={styles.heroCard}>
+
           <Text style={styles.heroLabel}>
             YOUR LEARNING JOURNEY
           </Text>
@@ -169,10 +195,12 @@ export default function MyProgressScreen() {
           </Text>
 
           <View style={styles.heroStats}>
+
             <View>
               <Text style={styles.heroNumber}>
                 {completedLessons}
               </Text>
+
               <Text style={styles.heroStatLabel}>
                 Lessons done
               </Text>
@@ -182,6 +210,7 @@ export default function MyProgressScreen() {
               <Text style={styles.heroNumber}>
                 {savedJobs}
               </Text>
+
               <Text style={styles.heroStatLabel}>
                 Saved jobs
               </Text>
@@ -191,10 +220,12 @@ export default function MyProgressScreen() {
               <Text style={styles.heroNumber}>
                 {completedQuestions}
               </Text>
+
               <Text style={styles.heroStatLabel}>
                 Questions done
               </Text>
             </View>
+
           </View>
         </View>
 
@@ -204,23 +235,36 @@ export default function MyProgressScreen() {
         </Text>
 
         <View style={styles.card}>
+
           <View style={styles.cardHeader}>
-            <View style={[styles.iconBox, { backgroundColor: '#EDE9FE' }]}>
-              <Text style={styles.icon}>🎯</Text>
+
+            <View
+              style={[
+                styles.iconBox,
+                { backgroundColor: '#EDE9FE' },
+              ]}
+            >
+              <Text style={styles.icon}>
+                🎯
+              </Text>
             </View>
 
             <View style={styles.cardHeading}>
+
               <Text style={styles.cardTitle}>
                 Skills Development
               </Text>
+
               <Text style={styles.cardSubtitle}>
                 Your completed learning lessons
               </Text>
+
             </View>
 
             <Text style={styles.percentage}>
               {skillPercentage}%
             </Text>
+
           </View>
 
           <View style={styles.progressTrack}>
@@ -242,11 +286,13 @@ export default function MyProgressScreen() {
           <TouchableOpacity
             style={styles.actionButton}
             onPress={() => router.push('/skill-development')}
+            activeOpacity={0.7}
           >
             <Text style={styles.actionButtonText}>
               Continue Learning →
             </Text>
           </TouchableOpacity>
+
         </View>
 
         {/* Interview Progress */}
@@ -255,26 +301,41 @@ export default function MyProgressScreen() {
         </Text>
 
         <View style={styles.card}>
+
           <View style={styles.cardHeader}>
-            <View style={[styles.iconBox, { backgroundColor: '#FCE7F3' }]}>
-              <Text style={styles.icon}>🎤</Text>
+
+            <View
+              style={[
+                styles.iconBox,
+                { backgroundColor: '#FCE7F3' },
+              ]}
+            >
+              <Text style={styles.icon}>
+                🎤
+              </Text>
             </View>
 
             <View style={styles.cardHeading}>
+
               <Text style={styles.cardTitle}>
                 Interview Practice
               </Text>
+
               <Text style={styles.cardSubtitle}>
                 Your interview preparation activity
               </Text>
+
             </View>
+
           </View>
 
           <View style={styles.interviewStats}>
+
             <View style={styles.smallStat}>
               <Text style={styles.smallStatNumber}>
                 {completedQuestions}
               </Text>
+
               <Text style={styles.smallStatLabel}>
                 Completed
               </Text>
@@ -284,10 +345,12 @@ export default function MyProgressScreen() {
               <Text style={styles.smallStatNumber}>
                 {savedQuestions}
               </Text>
+
               <Text style={styles.smallStatLabel}>
                 Saved
               </Text>
             </View>
+
           </View>
 
           <View style={styles.progressTrack}>
@@ -309,11 +372,13 @@ export default function MyProgressScreen() {
           <TouchableOpacity
             style={styles.actionButton}
             onPress={() => router.push('/interview-prep')}
+            activeOpacity={0.7}
           >
             <Text style={styles.actionButtonText}>
               Practise Interviews →
             </Text>
           </TouchableOpacity>
+
         </View>
 
         {/* Saved Jobs */}
@@ -322,33 +387,48 @@ export default function MyProgressScreen() {
         </Text>
 
         <View style={styles.card}>
+
           <View style={styles.cardHeader}>
-            <View style={[styles.iconBox, { backgroundColor: '#D1FAE5' }]}>
-              <Text style={styles.icon}>💼</Text>
+
+            <View
+              style={[
+                styles.iconBox,
+                { backgroundColor: '#D1FAE5' },
+              ]}
+            >
+              <Text style={styles.icon}>
+                💼
+              </Text>
             </View>
 
             <View style={styles.cardHeading}>
+
               <Text style={styles.cardTitle}>
                 Saved Jobs
               </Text>
+
               <Text style={styles.cardSubtitle}>
                 Opportunities you have bookmarked
               </Text>
+
             </View>
 
             <Text style={styles.percentage}>
               {savedJobs}
             </Text>
+
           </View>
 
           <TouchableOpacity
             style={styles.actionButton}
             onPress={() => router.push('/find-jobs')}
+            activeOpacity={0.7}
           >
             <Text style={styles.actionButtonText}>
               Explore Jobs →
             </Text>
           </TouchableOpacity>
+
         </View>
 
         {/* Resume Activity */}
@@ -357,19 +437,34 @@ export default function MyProgressScreen() {
         </Text>
 
         <View style={styles.card}>
+
           <View style={styles.cardHeader}>
-            <View style={[styles.iconBox, { backgroundColor: featureThemes.progress.soft }]}>
-              <Text style={styles.icon}>📄</Text>
+
+            <View
+              style={[
+                styles.iconBox,
+                {
+                  backgroundColor: featureThemes.progress.soft,
+                },
+              ]}
+            >
+              <Text style={styles.icon}>
+                📄
+              </Text>
             </View>
 
             <View style={styles.cardHeading}>
+
               <Text style={styles.cardTitle}>
                 Resume Builder
               </Text>
+
               <Text style={styles.cardSubtitle}>
                 Create and improve your professional resume.
               </Text>
+
             </View>
+
           </View>
 
           <Text style={styles.cardFooter}>
@@ -379,15 +474,18 @@ export default function MyProgressScreen() {
           <TouchableOpacity
             style={styles.actionButton}
             onPress={() => router.push('/resume-builder')}
+            activeOpacity={0.7}
           >
             <Text style={styles.actionButtonText}>
               Open Resume Builder →
             </Text>
           </TouchableOpacity>
+
         </View>
 
         {/* Motivation */}
         <View style={styles.tipCard}>
+
           <Text style={styles.tipTitle}>
             💡 Remember
           </Text>
@@ -397,12 +495,14 @@ export default function MyProgressScreen() {
             exploring new opportunities. Small improvements every
             day can create a big difference.
           </Text>
+
         </View>
 
         {/* Refresh */}
         <TouchableOpacity
           style={styles.refreshButton}
           onPress={loadProgress}
+          activeOpacity={0.7}
         >
           <Text style={styles.refreshText}>
             ↻ Refresh My Progress
@@ -412,12 +512,15 @@ export default function MyProgressScreen() {
         <Text style={styles.footer}>
           MY CAREER • Your future, your journey.
         </Text>
+
       </ScrollView>
     </SafeAreaView>
   );
 }
 
+// Styles
 const styles = StyleSheet.create({
+
   container: {
     flex: 1,
     backgroundColor: '#F5F7FB',
@@ -446,6 +549,7 @@ const styles = StyleSheet.create({
     paddingBottom: 20,
   },
 
+  // Updated grey rounded Back button
   backButton: {
     alignSelf: 'flex-start',
     backgroundColor: '#E5E7EB',
@@ -455,6 +559,7 @@ const styles = StyleSheet.create({
     marginBottom: 22,
   },
 
+  // Dark Back button text
   backText: {
     color: '#1F2937',
     fontSize: 15,
@@ -692,4 +797,5 @@ const styles = StyleSheet.create({
     fontSize: 11,
     marginTop: 10,
   },
+
 });

@@ -1,16 +1,17 @@
-import { featureThemes } from '../lib/featureThemes';
-  import { useMemo, useState } from 'react';
+import { router } from 'expo-router';
+import { useMemo, useState } from 'react';
 import {
-    Alert,
-    KeyboardAvoidingView,
-    Platform,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from 'react-native';
+import { featureThemes } from '../lib/featureThemes';
 
 type Lesson = {
   title: string;
@@ -1671,6 +1672,13 @@ const compilerLanguageIds: Record<string, number> = {
 };
 
 export default function CodingPracticeScreen() {
+  const handlePageBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/');
+    }
+  };
   const [activeSection, setActiveSection] = useState<'Study' | 'Editor'>('Study');
   const [screen, setScreen] = useState<'courses' | 'chapters' | 'topics' | 'detail'>('courses');
   const [selectedLanguage, setSelectedLanguage] = useState('Python');
@@ -1780,6 +1788,17 @@ export default function CodingPracticeScreen() {
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView style={styles.container} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <View style={styles.backHeader}>
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={handlePageBack}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+          >
+            <Text style={styles.backArrow}>←</Text>
+            <Text style={styles.backText}>Back</Text>
+          </TouchableOpacity>
+        </View>
         <View style={styles.header}>
           <Text style={styles.headerIcon}>📚</Text>
           <Text style={styles.headerTitle}>Programming Study Centre</Text>
@@ -1938,6 +1957,33 @@ export default function CodingPracticeScreen() {
 }
 
 const styles = StyleSheet.create({
+  backHeader: {
+    backgroundColor: '#F5F7FB',
+    paddingHorizontal: 18,
+    paddingTop: 8,
+  },
+  backButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    minHeight: 42,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    backgroundColor: '#E2E8F0',
+  },
+  backArrow: {
+    fontSize: 16,
+    color: '#1E293B',
+    fontWeight: '600',
+    marginRight: 6,
+    lineHeight: 20,
+  },
+  backText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1E293B',
+  },
   container: {
     flex: 1,
     backgroundColor: '#F5F7FB',
