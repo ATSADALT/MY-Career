@@ -23,25 +23,41 @@ export default function RootLayout() {
   const [user, setUser] = useState<typeof auth.currentUser>(null);
   const [authReady, setAuthReady] = useState(false);
 
+  // Firebase authentication listener
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      // Do not sign out an unverified user here. During signup, the account
-      // must remain authenticated long enough for signup.tsx to create the
-      // user's initial Firestore profile. Login explicitly signs out users
-      // who have not verified their email.
-      setUser(currentUser && currentUser.emailVerified ? currentUser : null);
+      // Keep unverified users signed in temporarily during signup
+      // so their initial Firestore profile can be created.
+      // Login explicitly signs out unverified users.
+      setUser(
+        currentUser && currentUser.emailVerified
+          ? currentUser
+          : null
+      );
+
       setAuthReady(true);
     });
     return unsubscribe;
   }, []);
 
+  // Authentication and navigation protection
   useEffect(() => {
     if (!authReady) return;
     const currentScreen = segments[0];
-    const isAuthScreen = currentScreen === 'login' || currentScreen === 'signup';
+
+    // Screens accessible without logging in
+    const isAuthScreen =
+      currentScreen === 'login' ||
+      currentScreen === 'signup' ||
+      currentScreen === 'forgot-password';
+
+    // Logged-out users can access only authentication screens
     if (!user && !isAuthScreen) {
       router.replace('/login');
-    } else if (user && isAuthScreen) {
+    }
+
+    // Logged-in users should not return to authentication screens
+    else if (user && isAuthScreen) {
       router.replace('/');
     }
   }, [user, authReady, segments, router]);
@@ -52,24 +68,35 @@ export default function RootLayout() {
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <AnimatedSplashOverlay />
       <Stack screenOptions={{ headerShown: false }}>
+        {/* Main screens */}
         <Stack.Screen name="index" />
-        <Stack.Screen name="login" />
-        <Stack.Screen name="signup" />
         <Stack.Screen name="profile" />
         <Stack.Screen name="personal-information" />
         <Stack.Screen name="explore" />
+
+        {/* Authentication screens */}
+        <Stack.Screen name="login" />
+        <Stack.Screen name="signup" />
+        <Stack.Screen name="forgot-password" />
+
+        {/* Career features */}
         <Stack.Screen name="career-guide" />
         <Stack.Screen name="career-aptitude" />
+        <Stack.Screen name="career-opportunities" />
         <Stack.Screen name="student-dashboard" />
         <Stack.Screen name="study-planner" />
         <Stack.Screen name="resume-builder" />
         <Stack.Screen name="resume-templates" />
         <Stack.Screen name="resume-preview" />
+
+        {/* Learning and development */}
         <Stack.Screen name="skill-development" />
         <Stack.Screen name="learning-resources" />
-        <Stack.Screen name="find-jobs" />
         <Stack.Screen name="interview-prep" />
         <Stack.Screen name="my-progress" />
+
+        {/* Job features */}
+        <Stack.Screen name="find-jobs" />
         <Stack.Screen name="job-tracker" />
         <Stack.Screen name="notifications" />
       </Stack>
