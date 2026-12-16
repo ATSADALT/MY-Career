@@ -106,6 +106,15 @@ export default function MyProgressScreen() {
     Math.round((completedQuestions / 12) * 100)
   );
 
+  // Return to the previous screen, or Home when no history exists.
+  const handleBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/');
+    }
+  };
+
   if (loading) {
     return (
       <SafeAreaView style={styles.loadingContainer}>
@@ -127,7 +136,8 @@ export default function MyProgressScreen() {
         <View style={styles.header}>
           <TouchableOpacity
             style={styles.backButton}
-            onPress={() => router.back()}
+            onPress={handleBack}
+            activeOpacity={0.7}
           >
             <Text style={styles.backText}>‹ Back</Text>
           </TouchableOpacity>
@@ -438,12 +448,16 @@ const styles = StyleSheet.create({
 
   backButton: {
     alignSelf: 'flex-start',
+    backgroundColor: '#E5E7EB',
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: 20,
     marginBottom: 22,
   },
 
   backText: {
-    color: '#4338CA',
-    fontSize: 16,
+    color: '#1F2937',
+    fontSize: 15,
     fontWeight: '700',
   },
 
