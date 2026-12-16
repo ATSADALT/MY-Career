@@ -139,7 +139,7 @@ export default function MyProgressScreen() {
             onPress={handleBack}
             activeOpacity={0.7}
           >
-            <Text style={styles.backText}>‹ Back</Text>
+            <Text style={styles.backText}>← Back</Text>
           </TouchableOpacity>
 
           <Text style={styles.eyebrow}>MY CAREER</Text>
