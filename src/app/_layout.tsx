@@ -20,7 +20,6 @@ export default function RootLayout() {
   const colorScheme = useColorScheme();
   const router = useRouter();
   const segments = useSegments();
-
   const [user, setUser] = useState<typeof auth.currentUser>(null);
   const [authReady, setAuthReady] = useState(false);
 
@@ -38,14 +37,12 @@ export default function RootLayout() {
 
       setAuthReady(true);
     });
-
     return unsubscribe;
   }, []);
 
   // Authentication and navigation protection
   useEffect(() => {
     if (!authReady) return;
-
     const currentScreen = segments[0];
 
     // Screens accessible without logging in
@@ -65,16 +62,11 @@ export default function RootLayout() {
     }
   }, [user, authReady, segments, router]);
 
-  if (!authReady) {
-    return <AnimatedSplashOverlay />;
-  }
+  if (!authReady) return <AnimatedSplashOverlay />;
 
   return (
-    <ThemeProvider
-      value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}
-    >
+    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <AnimatedSplashOverlay />
-
       <Stack screenOptions={{ headerShown: false }}>
         {/* Main screens */}
         <Stack.Screen name="index" />
@@ -93,8 +85,6 @@ export default function RootLayout() {
         <Stack.Screen name="career-opportunities" />
         <Stack.Screen name="student-dashboard" />
         <Stack.Screen name="study-planner" />
-
-        {/* Resume features */}
         <Stack.Screen name="resume-builder" />
         <Stack.Screen name="resume-templates" />
         <Stack.Screen name="resume-preview" />
@@ -108,8 +98,6 @@ export default function RootLayout() {
         {/* Job features */}
         <Stack.Screen name="find-jobs" />
         <Stack.Screen name="job-tracker" />
-
-        {/* Notifications */}
         <Stack.Screen name="notifications" />
       </Stack>
     </ThemeProvider>
