@@ -2,6 +2,8 @@
 import { router } from 'expo-router';
 import {
     createUserWithEmailAndPassword,
+    sendEmailVerification,
+    signOut,
     updateProfile,
 } from 'firebase/auth';
 import {
@@ -75,13 +77,16 @@ export default function SignupScreen() {
         createdAt: serverTimestamp(),
       });
 
+      await sendEmailVerification(user);
+      await signOut(auth);
+
       Alert.alert(
-        'Account created!',
-        'Welcome to My Career. Your account has been created successfully.',
+        'Verify your email',
+        'We sent a verification link to your email address. Open that link, then return here and log in.',
         [
           {
             text: 'Continue',
-            onPress: () => router.replace('/'),
+            onPress: () => router.replace('/login'),
           },
         ]
       );

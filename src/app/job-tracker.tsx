@@ -1,5 +1,6 @@
+import { featureThemes } from '../lib/featureThemes';
 
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from '../lib/userStorage';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
@@ -29,11 +30,19 @@ type Application = {
   notes: string;
 };
 
+const getLocalDate = () => {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
 const emptyForm = {
   title: '',
   company: '',
   location: '',
-  date: new Date().toISOString().slice(0, 10),
+  date: getLocalDate(),
   status: 'Applied',
   interviewDate: '',
   notes: '',
@@ -470,13 +479,13 @@ const styles = StyleSheet.create({
     paddingBottom: 20,
   },
   back: {
-    color: '#4338CA',
+    color: featureThemes.jobTracker.primary,
     fontSize: 16,
     fontWeight: 'bold',
     marginBottom: 20,
   },
   smallTitle: {
-    color: '#4F46E5',
+    color: featureThemes.jobTracker.primary,
     fontSize: 12,
     fontWeight: '800',
     letterSpacing: 1.5,
@@ -495,7 +504,7 @@ const styles = StyleSheet.create({
   },
   stats: {
     flexDirection: 'row',
-    backgroundColor: '#4338CA',
+    backgroundColor: featureThemes.jobTracker.primary,
     marginHorizontal: 18,
     padding: 18,
     borderRadius: 16,
@@ -515,7 +524,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   addButton: {
-    backgroundColor: '#4338CA',
+    backgroundColor: featureThemes.jobTracker.primary,
     margin: 18,
     padding: 16,
     borderRadius: 13,
@@ -578,7 +587,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   saveButton: {
-    backgroundColor: '#4338CA',
+    backgroundColor: featureThemes.jobTracker.primary,
     padding: 15,
     borderRadius: 11,
     alignItems: 'center',
@@ -617,8 +626,8 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
   },
   activeFilter: {
-    backgroundColor: '#4338CA',
-    borderColor: '#4338CA',
+    backgroundColor: featureThemes.jobTracker.primary,
+    borderColor: featureThemes.jobTracker.primary,
   },
   filterText: {
     color: '#475569',
@@ -635,7 +644,7 @@ const styles = StyleSheet.create({
     padding: 17,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#EEF2FF',
+    borderColor: featureThemes.jobTracker.soft,
   },
   cardTop: {
     flexDirection: 'row',
@@ -696,7 +705,7 @@ const styles = StyleSheet.create({
     paddingTop: 14,
   },
   editText: {
-    color: '#4338CA',
+    color: featureThemes.jobTracker.primary,
     fontWeight: 'bold',
     fontSize: 13,
   },

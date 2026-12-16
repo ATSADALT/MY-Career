@@ -1,3 +1,4 @@
+import { featureThemes } from '../lib/featureThemes';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
@@ -1756,12 +1757,12 @@ const styles = StyleSheet.create({
     width: 46,
     height: 46,
     borderRadius: 13,
-    backgroundColor: '#DBEAFE',
+    backgroundColor: featureThemes.careerOpportunities.soft,
     justifyContent: 'center',
     alignItems: 'center',
   },
   companyInitial: {
-    color: '#1D4ED8',
+    color: featureThemes.careerOpportunities.dark,
     fontSize: 22,
     fontWeight: '900',
   },

@@ -1,3 +1,4 @@
+import { featureThemes } from '../lib/featureThemes';
 import { useState } from 'react';
 import {
     Alert,
@@ -241,7 +242,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F5F7FB',
   },
   header: {
-    backgroundColor: '#4338CA',
+    backgroundColor: featureThemes.hackathons.primary,
     padding: 25,
     paddingTop: 45,
     borderBottomLeftRadius: 25,
@@ -301,8 +302,8 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
   },
   selectedCategory: {
-    backgroundColor: '#4338CA',
-    borderColor: '#4338CA',
+    backgroundColor: featureThemes.hackathons.primary,
+    borderColor: featureThemes.hackathons.primary,
   },
   categoryText: {
     color: '#475569',
@@ -313,7 +314,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   infoBox: {
-    backgroundColor: '#EEF2FF',
+    backgroundColor: featureThemes.hackathons.soft,
     marginHorizontal: 18,
     marginBottom: 22,
     padding: 14,
@@ -356,7 +357,7 @@ const styles = StyleSheet.create({
   eventIconContainer: {
     width: 48,
     height: 48,
-    backgroundColor: '#EEF2FF',
+    backgroundColor: featureThemes.hackathons.soft,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
@@ -393,7 +394,7 @@ const styles = StyleSheet.create({
     marginBottom: 15,
   },
   visitButton: {
-    backgroundColor: '#4338CA',
+    backgroundColor: featureThemes.hackathons.primary,
     padding: 13,
     borderRadius: 9,
     alignItems: 'center',

@@ -13,97 +13,113 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { auth, db } from '../lib/firebase';
+import { featureThemes } from '../lib/featureThemes';
 
 const features = [
   {
     icon: '🤖',
     title: 'AI Career Guide',
     description: 'Discover your career path',
-    color: '#EDE9FE',
+    color: featureThemes.careerGuide.soft,
+    accent: featureThemes.careerGuide.primary,
   },
   {
     icon: '📄',
     title: 'Resume Builder',
     description: 'Create your professional resume',
-    color: '#DBEAFE',
+    color: featureThemes.resume.soft,
+    accent: featureThemes.resume.primary,
   },
   {
     icon: '💼',
     title: 'Career Opportunities',
     description: 'Explore jobs, placements and internships',
-    color: '#D1FAE5',
+    color: featureThemes.careerOpportunities.soft,
+    accent: featureThemes.careerOpportunities.primary,
   },
   {
     icon: '🎯',
     title: 'Learn Skills',
     description: 'Improve your skills',
-    color: '#FEF3C7',
+    color: featureThemes.skills.soft,
+    accent: featureThemes.skills.primary,
   },
   {
     icon: '🎤',
     title: 'Interview Prep',
     description: 'Practice for interviews',
-    color: '#FCE7F3',
+    color: featureThemes.interview.soft,
+    accent: featureThemes.interview.primary,
   },
   {
     icon: '🎓',
     title: 'Placement Preparation',
     description: 'Prepare for campus placements',
-    color: '#EDE9FE',
+    color: featureThemes.placementPrep.soft,
+    accent: featureThemes.placementPrep.primary,
   },
   {
     icon: '🏆',
     title: 'Hackathons & Events',
     description: 'Discover hackathons and tech events',
-    color: '#FEF3C7',
+    color: featureThemes.hackathons.soft,
+    accent: featureThemes.hackathons.primary,
   },
   {
     icon: '💻',
     title: 'Coding Practice',
     description: 'Solve programming questions',
-    color: '#DBEAFE',
+    color: featureThemes.coding.soft,
+    accent: featureThemes.coding.primary,
   },
   {
     icon: '📈',
     title: 'My Progress',
     description: 'Track your development',
-    color: '#E0F2FE',
+    color: featureThemes.progress.soft,
+    accent: featureThemes.progress.primary,
   },
   {
     icon: '📋',
     title: 'Job Application Tracker',
     description: 'Track applications and interviews',
-    color: '#EDE9FE',
+    color: featureThemes.jobTracker.soft,
+    accent: featureThemes.jobTracker.primary,
   },
   {
     icon: '📚',
     title: 'Learning Resources',
     description: 'Explore free courses and tutorials',
-    color: '#DCFCE7',
+    color: featureThemes.skills.soft,
+    accent: featureThemes.skills.primary,
   },
   {
     icon: '🧭',
     title: 'Career Aptitude Test',
     description: 'Discover your strengths and interests',
-    color: '#FCE7F3',
+    color: featureThemes.careerGuide.soft,
+    accent: featureThemes.careerGuide.primary,
   },
   {
     icon: '🔔',
     title: 'Notifications & Reminders',
     description: 'Never miss important activities',
-    color: '#FEF3C7',
+    color: featureThemes.notifications.soft,
+    accent: featureThemes.notifications.primary,
   },
   {
     icon: '📊',
     title: 'Student Dashboard',
     description: 'View your overall career progress',
-    color: '#DBEAFE',
+    color: featureThemes.home.soft,
+    accent: featureThemes.home.primary,
   },
   {
     icon: '📅',
     title: 'Study Planner',
     description: 'Organize your daily learning',
-    color: '#D1FAE5',
+    color: featureThemes.studyPlanner.soft,
+    accent: featureThemes.studyPlanner.primary,
   },
 ];
 
@@ -241,6 +257,7 @@ export default function HomeScreen() {
                 key={item.title}
                 style={({ pressed }) => [
                   styles.featureCard,
+                  { borderTopColor: item.accent, borderColor: item.accent },
                   pressed && styles.pressedCard,
                 ]}
                 onPress={() => handleFeaturePress(item.title)}
@@ -249,6 +266,7 @@ export default function HomeScreen() {
                   style={[
                     styles.iconBox,
                     { backgroundColor: item.color },
+                    { borderColor: item.accent },
                   ]}
                 >
                   <Text style={styles.icon}>
@@ -256,7 +274,7 @@ export default function HomeScreen() {
                   </Text>
                 </View>
 
-                <Text style={styles.featureTitle}>
+                <Text style={[styles.featureTitle, { color: item.accent }]}>
                   {item.title}
                 </Text>
 

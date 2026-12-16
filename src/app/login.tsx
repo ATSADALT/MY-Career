@@ -1,19 +1,20 @@
-
 import { router } from 'expo-router';
 import {
-    sendPasswordResetEmail,
-    signInWithEmailAndPassword,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signOut,
 } from 'firebase/auth';
 import { useState } from 'react';
 import {
-    ActivityIndicator,
-    Alert,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  Alert,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 
 import { auth } from '../lib/firebase';
@@ -23,21 +24,51 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState('');
+
+  const normalizedEmail = email.trim().toLowerCase();
+
+  const isValidEmail = (value: string) =>
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 
   const handleLogin = async () => {
-    if (!email.trim() || !password) {
-      Alert.alert('Missing details', 'Please enter your email and password.');
+    setError('');
+
+    if (!normalizedEmail || !password) {
+      setError('Please enter both email and password.');
+      return;
+    }
+
+    if (!isValidEmail(normalizedEmail)) {
+      setError('Please enter a valid email address.');
       return;
     }
 
     setLoading(true);
 
     try {
-      await signInWithEmailAndPassword(
+      const credential = await signInWithEmailAndPassword(
         auth,
-        email.trim().toLowerCase(),
+        normalizedEmail,
         password
       );
+
+      if (!credential.user.emailVerified) {
+        try {
+          await sendEmailVerification(credential.user);
+        } catch (verificationError) {
+          console.log('Verification email error:', verificationError);
+        }
+
+        await signOut(auth);
+
+        Alert.alert(
+          'Email not verified',
+          'Please verify your email using the link sent to your inbox before logging in.'
+        );
+
+        return;
+      }
 
       router.replace('/');
     } catch (error: unknown) {
@@ -46,44 +77,63 @@ export default function LoginScreen() {
           ? String(error.code)
           : '';
 
-      let message = 'Unable to log in. Please try again.';
-
-      if (
-        errorCode === 'auth/invalid-credential' ||
-        errorCode === 'auth/user-not-found' ||
-        errorCode === 'auth/wrong-password'
+      if (errorCode === 'auth/user-not-found') {
+        Alert.alert(
+          'Account not found',
+          'You do not have an account with this email address. Please create a new account.',
+          [
+            {
+              text: 'Cancel',
+              style: 'cancel',
+            },
+            {
+              text: 'Sign Up',
+              onPress: () => router.replace('/signup'),
+            },
+          ]
+        );
+      } else if (
+        errorCode === 'auth/wrong-password' ||
+        errorCode === 'auth/invalid-credential'
       ) {
-        message = 'Incorrect email or password.';
+        setError(
+          'Incorrect email or password. Check your details. If you are a new user, please create an account.'
+        );
       } else if (errorCode === 'auth/invalid-email') {
-        message = 'Please enter a valid email address.';
+        setError('The email address is invalid.');
       } else if (errorCode === 'auth/too-many-requests') {
-        message = 'Too many attempts. Please try again later.';
+        setError('Too many login attempts. Please try again later.');
+      } else if (errorCode === 'auth/user-disabled') {
+        setError('This account has been disabled. Please contact support.');
+      } else if (errorCode === 'auth/network-request-failed') {
+        setError('Network error. Please check your internet connection.');
+      } else {
+        setError('Unable to log in. Please try again.');
       }
-
-      Alert.alert('Login failed', message);
     } finally {
       setLoading(false);
     }
   };
 
   const handleForgotPassword = async () => {
-    if (!email.trim()) {
-      Alert.alert(
-        'Enter email',
-        'Please enter your email address first.'
-      );
+    setError('');
+
+    if (!normalizedEmail) {
+      setError('Enter your email address first.');
+      return;
+    }
+
+    if (!isValidEmail(normalizedEmail)) {
+      setError('Please enter a valid email address.');
       return;
     }
 
     try {
-      await sendPasswordResetEmail(
-        auth,
-        email.trim().toLowerCase()
-      );
+      await sendPasswordResetEmail(auth, normalizedEmail);
 
       Alert.alert(
         'Email sent',
-        'Check your inbox for the password reset link.'
+        'If an account exists for this email, you will receive a password reset link.'
       );
     } catch {
       Alert.alert(
@@ -94,7 +144,10 @@ export default function LoginScreen() {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
+    <ScrollView
+      contentContainerStyle={styles.container}
+      keyboardShouldPersistTaps="handled"
+    >
       <Text style={styles.logo}>My Career</Text>
 
       <Text style={styles.heading}>Welcome Back!</Text>
@@ -108,10 +161,15 @@ export default function LoginScreen() {
       <TextInput
         style={styles.input}
         placeholder="Enter your email"
+        placeholderTextColor="#94A3B8"
         value={email}
-        onChangeText={setEmail}
+        onChangeText={(value) => {
+          setEmail(value);
+          setError('');
+        }}
         keyboardType="email-address"
         autoCapitalize="none"
+        autoCorrect={false}
       />
 
       <Text style={styles.label}>Password</Text>
@@ -120,19 +178,31 @@ export default function LoginScreen() {
         <TextInput
           style={styles.passwordInput}
           placeholder="Enter your password"
+          placeholderTextColor="#94A3B8"
           value={password}
-          onChangeText={setPassword}
+          onChangeText={(value) => {
+            setPassword(value);
+            setError('');
+          }}
           secureTextEntry={!showPassword}
+          autoCapitalize="none"
         />
 
         <TouchableOpacity
           onPress={() => setShowPassword(!showPassword)}
+          accessibilityRole="button"
         >
           <Text style={styles.showText}>
             {showPassword ? 'Hide' : 'Show'}
           </Text>
         </TouchableOpacity>
       </View>
+
+      {error ? (
+        <View style={styles.errorBox}>
+          <Text style={styles.errorText}>⚠ {error}</Text>
+        </View>
+      ) : null}
 
       <TouchableOpacity
         style={styles.forgotContainer}
@@ -142,7 +212,7 @@ export default function LoginScreen() {
       </TouchableOpacity>
 
       <TouchableOpacity
-        style={styles.button}
+        style={[styles.button, loading && styles.disabledButton]}
         onPress={handleLogin}
         disabled={loading}
       >
@@ -155,11 +225,13 @@ export default function LoginScreen() {
 
       <View style={styles.footer}>
         <Text style={styles.footerText}>
-          Don't have an account? 
+          Don't have an account?{' '}
         </Text>
 
-        <TouchableOpacity onPress={() => router.push('/signup')}>
-          <Text style={styles.link}> Sign Up</Text>
+        <TouchableOpacity
+          onPress={() => router.push('/signup')}
+        >
+          <Text style={styles.link}>Sign Up</Text>
         </TouchableOpacity>
       </View>
     </ScrollView>
@@ -229,6 +301,19 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     padding: 5,
   },
+  errorBox: {
+    backgroundColor: '#FEF2F2',
+    borderColor: '#FECACA',
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 12,
+    marginTop: 15,
+  },
+  errorText: {
+    color: '#DC2626',
+    fontSize: 12,
+    lineHeight: 19,
+  },
   forgotContainer: {
     alignItems: 'flex-end',
     marginTop: 15,
@@ -243,6 +328,9 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
     marginTop: 28,
+  },
+  disabledButton: {
+    opacity: 0.65,
   },
   buttonText: {
     color: '#FFFFFF',

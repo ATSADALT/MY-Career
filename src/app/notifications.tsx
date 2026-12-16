@@ -1,5 +1,6 @@
+import { featureThemes } from '../lib/featureThemes';
 
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from '../lib/userStorage';
 import * as Notifications from 'expo-notifications';
 import { useEffect, useState } from 'react';
 import {

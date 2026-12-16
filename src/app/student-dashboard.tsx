@@ -1,5 +1,6 @@
+import { featureThemes } from '../lib/featureThemes';
 
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from '../lib/userStorage';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
@@ -106,8 +107,8 @@ export default function StudentDashboard() {
       icon: '💼',
       title: 'Saved Jobs',
       value: stats.savedJobs,
-      color: '#DBEAFE',
-      textColor: '#1D4ED8',
+      color: featureThemes.home.soft,
+      textColor: featureThemes.home.dark,
       route: '/find-jobs',
     },
     {

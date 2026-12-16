@@ -1,5 +1,6 @@
+import { featureThemes } from '../lib/featureThemes';
 
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from '../lib/userStorage';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -507,12 +508,12 @@ const styles = StyleSheet.create({
     marginBottom: 22,
   },
   backText: {
-    color: '#2563EB',
+    color: featureThemes.interview.primary,
     fontSize: 16,
     fontWeight: '700',
   },
   eyebrow: {
-    color: '#2563EB',
+    color: featureThemes.interview.primary,
     fontSize: 11,
     fontWeight: '800',
     letterSpacing: 1.5,
@@ -555,7 +556,7 @@ const styles = StyleSheet.create({
   progressPercent: {
     fontSize: 23,
     fontWeight: '800',
-    color: '#2563EB',
+    color: featureThemes.interview.primary,
   },
   progressTrack: {
     height: 9,
@@ -566,7 +567,7 @@ const styles = StyleSheet.create({
   },
   progressFill: {
     height: '100%',
-    backgroundColor: '#2563EB',
+    backgroundColor: featureThemes.interview.primary,
     borderRadius: 20,
   },
   statsRow: {
@@ -606,8 +607,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   categoryActive: {
-    backgroundColor: '#2563EB',
-    borderColor: '#2563EB',
+    backgroundColor: featureThemes.interview.primary,
+    borderColor: featureThemes.interview.primary,
   },
   categoryText: {
     color: '#475569',
@@ -663,8 +664,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   questionCategory: {
-    color: '#2563EB',
-    backgroundColor: '#EFF6FF',
+    color: featureThemes.interview.primary,
+    backgroundColor: featureThemes.interview.soft,
     overflow: 'hidden',
     borderRadius: 8,
     paddingHorizontal: 10,
@@ -693,7 +694,7 @@ const styles = StyleSheet.create({
     marginBottom: 22,
   },
   answerButton: {
-    backgroundColor: '#2563EB',
+    backgroundColor: featureThemes.interview.primary,
     borderRadius: 12,
     padding: 14,
     alignItems: 'center',
@@ -722,13 +723,13 @@ const styles = StyleSheet.create({
     lineHeight: 22,
   },
   tipBox: {
-    backgroundColor: '#EFF6FF',
+    backgroundColor: featureThemes.interview.soft,
     borderRadius: 10,
     padding: 12,
     marginTop: 15,
   },
   tipTitle: {
-    color: '#1D4ED8',
+    color: featureThemes.interview.primary,
     fontSize: 13,
     fontWeight: '800',
     marginBottom: 5,
@@ -739,7 +740,7 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   completeButton: {
-    backgroundColor: '#E8F1FF',
+    backgroundColor: featureThemes.interview.soft,
     borderRadius: 12,
     padding: 13,
     alignItems: 'center',
@@ -749,7 +750,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#DCFCE7',
   },
   completeButtonText: {
-    color: '#1D4ED8',
+    color: featureThemes.interview.primary,
     fontSize: 13,
     fontWeight: '800',
   },
@@ -794,7 +795,7 @@ const styles = StyleSheet.create({
     marginVertical: 10,
   },
   tipsCard: {
-    backgroundColor: '#EAF2FF',
+    backgroundColor: featureThemes.interview.soft,
     borderRadius: 16,
     padding: 18,
     marginTop: 25,

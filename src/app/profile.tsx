@@ -1,7 +1,11 @@
+import { featureThemes } from '../lib/featureThemes';
 
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
+import { Alert } from 'react-native';
+import { signOut } from 'firebase/auth';
+import { auth, db } from '../lib/firebase';
+import { collection, getDocs } from 'firebase/firestore';
 import {
     ScrollView,
     StyleSheet,
@@ -9,8 +13,6 @@ import {
     TouchableOpacity,
     View,
 } from 'react-native';
-
-const STORAGE_KEY = '@my_career_study_planner';
 
 type StudyTask = {
   id: string;
@@ -77,14 +79,13 @@ export default function ProfileScreen() {
 
   const loadTasks = useCallback(async () => {
     try {
-      const saved = await AsyncStorage.getItem(STORAGE_KEY);
-
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        setTasks(Array.isArray(parsed) ? parsed : []);
-      } else {
+      const user = auth.currentUser;
+      if (!user || !user.emailVerified) {
         setTasks([]);
+        return;
       }
+      const snapshot = await getDocs(collection(db, 'users', user.uid, 'studyTasks'));
+      setTasks(snapshot.docs.map(item => ({ id: item.id, ...item.data() } as StudyTask)));
     } catch (error) {
       console.error('Could not load study tasks:', error);
       setTasks([]);
@@ -301,9 +302,30 @@ export default function ProfileScreen() {
         style={styles.logoutButton}
         onPress={() => router.push('/personal-information' as never)}
       >
-        <Text style={styles.logoutText}>
-          Manage Account & Personal Information
-        </Text>
+        <Text style={styles.logoutText}>Manage Account & Personal Information</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        style={[styles.logoutButton, styles.signOutButton]}
+        onPress={() => {
+          Alert.alert('Log out', 'Are you sure you want to log out?', [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Log out',
+              style: 'destructive',
+              onPress: async () => {
+                try {
+                  await signOut(auth);
+                  router.replace('/login');
+                } catch {
+                  Alert.alert('Unable to log out', 'Please try again.');
+                }
+              },
+            },
+          ]);
+        }}
+      >
+        <Text style={styles.signOutText}>Log Out</Text>
       </TouchableOpacity>
 
       <Text style={styles.footer}>
@@ -325,7 +347,7 @@ const styles = StyleSheet.create({
   logo: {
     fontSize: 25,
     fontWeight: 'bold',
-    color: '#2563EB',
+    color: featureThemes.profile.primary,
     textAlign: 'center',
     marginTop: 20,
   },
@@ -358,7 +380,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 14,
-    backgroundColor: '#E0E7FF',
+    backgroundColor: featureThemes.profile.soft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -374,7 +396,7 @@ const styles = StyleSheet.create({
   },
   arrow: {
     fontSize: 30,
-    color: '#2563EB',
+    color: featureThemes.profile.primary,
   },
   streakCard: {
     backgroundColor: '#172554',
@@ -464,7 +486,7 @@ const styles = StyleSheet.create({
   },
   todayCircle: {
     borderWidth: 2,
-    borderColor: '#2563EB',
+    borderColor: featureThemes.profile.primary,
   },
   dayText: {
     fontSize: 18,
@@ -531,13 +553,23 @@ const styles = StyleSheet.create({
   logoutButton: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#2563EB',
+    borderColor: featureThemes.profile.primary,
     padding: 16,
     borderRadius: 12,
     alignItems: 'center',
   },
   logoutText: {
-    color: '#2563EB',
+    color: featureThemes.profile.primary,
+    fontWeight: 'bold',
+    fontSize: 14,
+  },
+  signOutButton: {
+    marginTop: 12,
+    borderColor: '#FECACA',
+    backgroundColor: '#FEF2F2',
+  },
+  signOutText: {
+    color: '#DC2626',
     fontWeight: 'bold',
     fontSize: 14,
   },

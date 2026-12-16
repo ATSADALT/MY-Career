@@ -1,19 +1,31 @@
-
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useMemo, useState } from 'react';
 import {
-    Alert,
-    FlatList,
-    KeyboardAvoidingView,
-    Platform,
-    SafeAreaView,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from 'react-native';
+
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  getDocs,
+  orderBy,
+  query,
+  updateDoc,
+} from 'firebase/firestore';
+
+import { featureThemes } from '../lib/featureThemes';
+import { auth, db } from '../lib/firebase';
 
 type StudyTask = {
   id: string;
@@ -24,101 +36,176 @@ type StudyTask = {
   completed: boolean;
 };
 
-const STORAGE_KEY = '@my_career_study_planner';
+const theme = featureThemes.studyPlanner;
+
+const getLocalDate = () => {
+  const now = new Date();
+  return [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, '0'),
+    String(now.getDate()).padStart(2, '0'),
+  ].join('-');
+};
+
+const formatDate = (value: string) => {
+  const [year, month, day] = value.split('-').map(Number);
+
+  return new Date(year, month - 1, day).toLocaleDateString(
+    undefined,
+    {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    }
+  );
+};
+
+const tasksCollection = () => {
+  const user = auth.currentUser;
+
+  if (!user || !user.emailVerified) {
+    throw new Error('Please log in with a verified account.');
+  }
+
+  return collection(db, 'users', user.uid, 'studyTasks');
+};
 
 export default function StudyPlannerScreen() {
   const [tasks, setTasks] = useState<StudyTask[]>([]);
+
   const [subject, setSubject] = useState('');
   const [topic, setTopic] = useState('');
-  const [date, setDate] = useState('');
+  const [date, setDate] = useState(getLocalDate());
   const [time, setTime] = useState('');
+
   const [filter, setFilter] = useState('All');
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    loadTasks();
-  }, []);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
 
   const loadTasks = async () => {
     try {
-      const saved = await AsyncStorage.getItem(STORAGE_KEY);
-      if (saved) setTasks(JSON.parse(saved));
-    } catch {
-      Alert.alert('Error', 'Could not load your study plan.');
+      const snapshot = await getDocs(
+        query(tasksCollection(), orderBy('date', 'asc'))
+      );
+
+      setTasks(
+        snapshot.docs.map(item => ({
+          id: item.id,
+          ...item.data(),
+        } as StudyTask))
+      );
+    } catch (error) {
+      console.error('Study Planner loading error:', error);
+
+      Alert.alert(
+        'Unable to load tasks',
+        'Please check your internet connection, email verification and Firebase security rules.'
+      );
     } finally {
       setLoading(false);
     }
   };
 
-  const saveTasks = async (updated: StudyTask[]) => {
-    setTasks(updated);
-    try {
-      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-    } catch {
-      Alert.alert('Error', 'Could not save your study plan.');
-    }
-  };
+  useEffect(() => {
+    loadTasks();
+  }, []);
 
   const clearForm = () => {
     setSubject('');
     setTopic('');
-    setDate('');
+    setDate(getLocalDate());
     setTime('');
     setEditingId(null);
   };
 
-  const addOrUpdateTask = async () => {
+  const saveTask = async () => {
     if (!subject.trim() || !topic.trim() || !date.trim()) {
-      Alert.alert('Missing details', 'Please enter a subject, topic and date.');
-      return;
-    }
-
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date.trim())) {
-      Alert.alert('Invalid date', 'Use YYYY-MM-DD format, for example 2026-12-15.');
-      return;
-    }
-
-    const parsedDate = new Date(`${date.trim()}T00:00:00`);
-    if (Number.isNaN(parsedDate.getTime()) ||
-        parsedDate.toISOString().slice(0, 10) !== date.trim()) {
-      Alert.alert('Invalid date', 'Please enter a real calendar date.');
-      return;
-    }
-
-    if (time.trim() && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time.trim())) {
-      Alert.alert('Invalid time', 'Use 24-hour format, for example 14:30.');
-      return;
-    }
-
-    let updated: StudyTask[];
-
-    if (editingId) {
-      updated = tasks.map(task =>
-        task.id === editingId
-          ? { ...task, subject: subject.trim(), topic: topic.trim(),
-              date: date.trim(), time: time.trim() }
-          : task
+      Alert.alert(
+        'Missing details',
+        'Please enter subject, topic and date.'
       );
-    } else {
-      const newTask: StudyTask = {
-        id: `${Date.now()}`,
+      return;
+    }
+
+    const dateValue = date.trim();
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateValue)) {
+      Alert.alert(
+        'Invalid date',
+        'Please use YYYY-MM-DD format.'
+      );
+      return;
+    }
+
+    const [year, month, day] = dateValue.split('-').map(Number);
+    const checkDate = new Date(year, month - 1, day);
+
+    if (
+      checkDate.getFullYear() !== year ||
+      checkDate.getMonth() !== month - 1 ||
+      checkDate.getDate() !== day
+    ) {
+      Alert.alert('Invalid date', 'Please enter a valid calendar date.');
+      return;
+    }
+
+    const timeValue = time.trim();
+
+    if (
+      timeValue &&
+      !/^([01]\d|2[0-3]):[0-5]\d$/.test(timeValue)
+    ) {
+      Alert.alert(
+        'Invalid time',
+        'Use 24-hour format, for example 14:30.'
+      );
+      return;
+    }
+
+    setSaving(true);
+
+    try {
+      const taskData = {
         subject: subject.trim(),
         topic: topic.trim(),
-        date: date.trim(),
-        time: time.trim(),
-        completed: false,
+        date: dateValue,
+        time: timeValue,
       };
-      updated = [...tasks, newTask];
+
+      if (editingId) {
+        await updateDoc(
+          doc(tasksCollection(), editingId),
+          taskData
+        );
+      } else {
+        await addDoc(tasksCollection(), {
+          ...taskData,
+          completed: false,
+        });
+      }
+
+      await loadTasks();
+      clearForm();
+
+      Alert.alert(
+        'Success',
+        editingId
+          ? 'Your study task has been updated.'
+          : 'Your new study task has been saved.'
+      );
+    } catch (error) {
+      console.error('Study Planner save error:', error);
+
+      Alert.alert(
+        'Unable to save',
+        'Please check your connection and Firebase permissions.'
+      );
+    } finally {
+      setSaving(false);
     }
-
-    updated.sort((a, b) =>
-      `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`)
-    );
-
-    await saveTasks(updated);
-    clearForm();
-    Alert.alert('Saved!', editingId ? 'Your task was updated.' : 'Your study task was added.');
   };
 
   const editTask = (task: StudyTask) => {
@@ -126,35 +213,75 @@ export default function StudyPlannerScreen() {
     setSubject(task.subject);
     setTopic(task.topic);
     setDate(task.date);
-    setTime(task.time);
+    setTime(task.time || '');
   };
 
   const deleteTask = (id: string) => {
-    Alert.alert('Delete task', 'Are you sure you want to delete this task?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: () => saveTasks(tasks.filter(task => task.id !== id)),
-      },
-    ]);
+    Alert.alert(
+      'Delete task',
+      'Are you sure you want to delete this study task?',
+      [
+        {
+          text: 'Cancel',
+          style: 'cancel',
+        },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await deleteDoc(doc(tasksCollection(), id));
+
+              setTasks(current =>
+                current.filter(task => task.id !== id)
+              );
+
+              if (editingId === id) {
+                clearForm();
+              }
+            } catch (error) {
+              console.error('Delete task error:', error);
+
+              Alert.alert(
+                'Unable to delete',
+                'Please try again.'
+              );
+            }
+          },
+        },
+      ]
+    );
   };
 
-  const toggleTask = (id: string) => {
-    saveTasks(tasks.map(task =>
-      task.id === id ? { ...task, completed: !task.completed } : task
-    ));
+  const toggleTask = async (task: StudyTask) => {
+    try {
+      await updateDoc(
+        doc(tasksCollection(), task.id),
+        { completed: !task.completed }
+      );
+
+      setTasks(current =>
+        current.map(item =>
+          item.id === task.id
+            ? { ...item, completed: !item.completed }
+            : item
+        )
+      );
+    } catch (error) {
+      console.error('Update task error:', error);
+
+      Alert.alert(
+        'Unable to update',
+        'Please check your internet connection.'
+      );
+    }
   };
 
-  const today = new Date();
-  const todayString = [
-    today.getFullYear(),
-    String(today.getMonth() + 1).padStart(2, '0'),
-    String(today.getDate()).padStart(2, '0'),
-  ].join('-');
+  const todayString = getLocalDate();
 
-  const weekEnd = new Date(today);
-  weekEnd.setDate(today.getDate() + 6);
+  const weekEnd = new Date();
+  weekEnd.setDate(weekEnd.getDate() + 6);
+
   const weekEndString = [
     weekEnd.getFullYear(),
     String(weekEnd.getMonth() + 1).padStart(2, '0'),
@@ -163,52 +290,125 @@ export default function StudyPlannerScreen() {
 
   const filteredTasks = useMemo(() => {
     return tasks.filter(task => {
-      if (filter === 'Today') return task.date === todayString;
-      if (filter === 'This Week') {
-        return task.date >= todayString && task.date <= weekEndString;
+      if (filter === 'Today') {
+        return task.date === todayString;
       }
-      if (filter === 'Pending') return !task.completed;
-      if (filter === 'Completed') return task.completed;
+
+      if (filter === 'This Week') {
+        return (
+          task.date >= todayString &&
+          task.date <= weekEndString
+        );
+      }
+
+      if (filter === 'Pending') {
+        return !task.completed;
+      }
+
+      if (filter === 'Completed') {
+        return task.completed;
+      }
+
       return true;
     });
   }, [tasks, filter, todayString, weekEndString]);
 
-  const completedCount = tasks.filter(task => task.completed).length;
+  const completedCount = tasks.filter(
+    task => task.completed
+  ).length;
+
+  const pendingCount = tasks.length - completedCount;
+
   const progress = tasks.length
     ? Math.round((completedCount / tasks.length) * 100)
     : 0;
 
-  const renderTask = ({ item }: { item: StudyTask }) => (
-    <View style={styles.taskCard}>
+  const renderTask = (task: StudyTask) => (
+    <View
+      key={task.id}
+      style={[
+        styles.taskCard,
+        task.completed && styles.completedCard,
+      ]}
+    >
       <TouchableOpacity
-        style={[styles.check, item.completed && styles.checked]}
-        onPress={() => toggleTask(item.id)}
+        style={[
+          styles.checkButton,
+          task.completed && styles.checkedButton,
+        ]}
+        onPress={() => toggleTask(task)}
       >
-        <Text style={styles.checkText}>{item.completed ? '✓' : ''}</Text>
+        <Text style={styles.checkText}>
+          {task.completed ? '✓' : ''}
+        </Text>
       </TouchableOpacity>
 
       <View style={styles.taskInfo}>
-        <Text style={[styles.taskSubject, item.completed && styles.doneText]}>
-          {item.subject}
-        </Text>
-        <Text style={[styles.topic, item.completed && styles.doneText]}>
-          {item.topic}
-        </Text>
-        <Text style={styles.taskDate}>
-          📅 {item.date} {item.time ? `• ${item.time}` : ''}
-        </Text>
-        <Text style={styles.status}>
-          {item.completed ? 'Completed' : 'Pending'}
-        </Text>
-      </View>
+        <View style={styles.taskHeading}>
+          <Text
+            style={[
+              styles.taskSubject,
+              task.completed && styles.doneText,
+            ]}
+          >
+            {task.subject}
+          </Text>
 
-      <View style={styles.actions}>
-        <TouchableOpacity onPress={() => editTask(item)}>
-          <Text style={styles.edit}>Edit</Text>
-        </TouchableOpacity>
-        <TouchableOpacity onPress={() => deleteTask(item.id)}>
-          <Text style={styles.delete}>Delete</Text>
-        </TouchableOpacity>
+          <View
+            style={[
+              styles.statusBadge,
+              task.completed
+                ? styles.completedBadge
+                : styles.pendingBadge,
+            ]}
+          >
+            <Text
+              style={[
+                styles.statusText,
+                task.completed
+                  ? styles.completedStatus
+                  : styles.pendingStatus,
+              ]}
+            >
+              {task.completed ? 'COMPLETED' : 'PENDING'}
+            </Text>
+          </View>
+        </View>
+
+        <Text
+          style={[
+            styles.taskTopic,
+            task.completed && styles.doneText,
+          ]}
+        >
+          {task.topic}
+        </Text>
+
+        <Text style={styles.taskDate}>
+          📅 {formatDate(task.date)}
+        </Text>
+
+        {task.time ? (
+          <Text style={styles.taskTime}>
+            🕒 {task.time}
+          </Text>
+        ) : null}
+
+        <View style={styles.taskActions}>
+          <TouchableOpacity
+            onPress={() => editTask(task)}
+            style={styles.actionButton}
+          >
+            <Text style={styles.editText}>✏ Edit</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => deleteTask(task.id)}
+            style={styles.actionButton}
+          >
+            <Text style={styles.deleteText}>Delete</Text>
+          </TouchableOpacity>
+        </View>
       </View>
     </View>
   );
@@ -216,119 +416,306 @@ export default function StudyPlannerScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <KeyboardAvoidingView
-        style={{ flex: 1 }}
+        style={styles.keyboard}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <ScrollView keyboardShouldPersistTaps="handled">
-          <View style={styles.header}>
-            <Text style={styles.headerTitle}>📚 Study Planner</Text>
-            <Text style={styles.headerSubtitle}>
-              Plan your learning. Achieve your goals.
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          {/* HEADER */}
+
+          <View style={styles.hero}>
+            <View style={styles.heroTop}>
+              <View style={styles.heroIcon}>
+                <Text style={styles.heroIconText}>📚</Text>
+              </View>
+
+              <Text style={styles.heroTag}>
+                MY LEARNING SPACE
+              </Text>
+            </View>
+
+            <Text style={styles.heroTitle}>
+              Study Planner
             </Text>
+
+            <Text style={styles.heroSubtitle}>
+              Plan smarter. Stay consistent. Achieve more.
+            </Text>
+
+            <View style={styles.dateBadge}>
+              <Text style={styles.dateBadgeText}>
+                {new Date().toLocaleDateString(undefined, {
+                  weekday: 'long',
+                  month: 'long',
+                  day: 'numeric',
+                })}
+              </Text>
+            </View>
           </View>
 
-          <View style={styles.progressCard}>
-            <Text style={styles.sectionTitle}>Your Study Progress</Text>
-            <Text style={styles.progressNumber}>{progress}%</Text>
-            <View style={styles.progressBackground}>
-              <View style={[styles.progressFill, { width: `${progress}%` }]} />
+          {/* STATISTICS */}
+
+          <View style={styles.statsRow}>
+            <View style={styles.statCard}>
+              <Text style={styles.statIcon}>📚</Text>
+              <Text style={styles.statNumber}>
+                {tasks.length}
+              </Text>
+              <Text style={styles.statLabel}>
+                Total Tasks
+              </Text>
             </View>
+
+            <View style={styles.statCard}>
+              <Text style={styles.statIcon}>⏳</Text>
+              <Text style={[styles.statNumber, styles.orangeNumber]}>
+                {pendingCount}
+              </Text>
+              <Text style={styles.statLabel}>
+                Pending
+              </Text>
+            </View>
+
+            <View style={styles.statCard}>
+              <Text style={styles.statIcon}>✅</Text>
+              <Text style={[styles.statNumber, styles.greenNumber]}>
+                {completedCount}
+              </Text>
+              <Text style={styles.statLabel}>
+                Completed
+              </Text>
+            </View>
+          </View>
+
+          {/* PROGRESS */}
+
+          <View style={styles.progressCard}>
+            <View style={styles.progressHeader}>
+              <View>
+                <Text style={styles.cardTitle}>
+                  Your Progress
+                </Text>
+                <Text style={styles.muted}>
+                  Keep moving towards your goals.
+                </Text>
+              </View>
+
+              <Text style={styles.progressPercent}>
+                {progress}%
+              </Text>
+            </View>
+
+            <View style={styles.progressTrack}>
+              <View
+                style={[
+                  styles.progressFill,
+                  { width: `${progress}%` },
+                ]}
+              />
+            </View>
+
             <Text style={styles.progressCaption}>
               {completedCount} of {tasks.length} tasks completed
             </Text>
           </View>
 
-          <View style={styles.formCard}>
-            <Text style={styles.sectionTitle}>
-              {editingId ? '✏️ Edit Study Task' : '➕ Add Study Task'}
-            </Text>
+          {/* ADD TASK FORM */}
 
-            <Text style={styles.label}>Subject</Text>
+          <View style={styles.sectionHeading}>
+            <View>
+              <Text style={styles.sectionTitle}>
+                {editingId ? 'Edit Study Task' : 'Plan Your Study'}
+              </Text>
+
+              <Text style={styles.sectionSubtitle}>
+                Add your next learning goal.
+              </Text>
+            </View>
+
+            <View style={styles.plusIcon}>
+              <Text style={styles.plusText}>＋</Text>
+            </View>
+          </View>
+
+          <View style={styles.formCard}>
+            <Text style={styles.label}>SUBJECT</Text>
+
             <TextInput
               style={styles.input}
               placeholder="e.g. Mathematics"
+              placeholderTextColor="#9CA3AF"
               value={subject}
               onChangeText={setSubject}
             />
 
-            <Text style={styles.label}>Topic or Task</Text>
+            <Text style={styles.label}>TOPIC OR TASK</Text>
+
             <TextInput
               style={styles.input}
               placeholder="e.g. Complete Chapter 3"
+              placeholderTextColor="#9CA3AF"
               value={topic}
               onChangeText={setTopic}
             />
 
-            <Text style={styles.label}>Study Date (YYYY-MM-DD)</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="2026-12-15"
-              value={date}
-              onChangeText={setDate}
-              autoCapitalize="none"
-            />
+            <View style={styles.formRow}>
+              <View style={styles.formHalf}>
+                <Text style={styles.label}>STUDY DATE</Text>
 
-            <Text style={styles.label}>Study Time (optional, 24-hour format)</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="e.g. 14:30"
-              value={time}
-              onChangeText={setTime}
-            />
+                <TextInput
+                  style={styles.input}
+                  placeholder="YYYY-MM-DD"
+                  placeholderTextColor="#9CA3AF"
+                  value={date}
+                  onChangeText={setDate}
+                  autoCapitalize="none"
+                />
+              </View>
 
-            <TouchableOpacity style={styles.addButton} onPress={addOrUpdateTask}>
-              <Text style={styles.addButtonText}>
-                {editingId ? 'Update Task' : 'Add to Study Plan'}
-              </Text>
+              <View style={styles.formHalf}>
+                <Text style={styles.label}>TIME</Text>
+
+                <TextInput
+                  style={styles.input}
+                  placeholder="14:30"
+                  placeholderTextColor="#9CA3AF"
+                  value={time}
+                  onChangeText={setTime}
+                />
+              </View>
+            </View>
+
+            <TouchableOpacity
+              style={[
+                styles.saveButton,
+                saving && styles.disabledButton,
+              ]}
+              onPress={saveTask}
+              disabled={saving}
+            >
+              {saving ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text style={styles.saveButtonText}>
+                  {editingId
+                    ? 'Save Changes'
+                    : '＋  Add to My Study Plan'}
+                </Text>
+              )}
             </TouchableOpacity>
 
             {editingId && (
-              <TouchableOpacity style={styles.cancelButton} onPress={clearForm}>
-                <Text style={styles.cancelText}>Cancel Editing</Text>
+              <TouchableOpacity
+                style={styles.cancelButton}
+                onPress={clearForm}
+              >
+                <Text style={styles.cancelText}>
+                  Cancel Editing
+                </Text>
               </TouchableOpacity>
             )}
           </View>
 
-          <View style={styles.listSection}>
-            <Text style={styles.sectionTitle}>My Study Schedule</Text>
+          {/* STUDY SCHEDULE */}
 
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              {['All', 'Today', 'This Week', 'Pending', 'Completed'].map(item => (
-                <TouchableOpacity
-                  key={item}
-                  style={[styles.filter, filter === item && styles.activeFilter]}
-                  onPress={() => setFilter(item)}
-                >
-                  <Text style={[styles.filterText, filter === item && styles.activeFilterText]}>
-                    {item}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-
-            {loading ? (
-              <Text style={styles.empty}>Loading your study plan...</Text>
-            ) : filteredTasks.length === 0 ? (
-              <Text style={styles.empty}>
-                No study tasks here yet. Add your first task above!
+          <View style={styles.scheduleHeading}>
+            <View>
+              <Text style={styles.sectionTitle}>
+                My Study Schedule
               </Text>
-            ) : (
-              <FlatList
-                data={filteredTasks}
-                renderItem={renderTask}
-                keyExtractor={item => item.id}
-                scrollEnabled={false}
-              />
-            )}
+
+              <Text style={styles.sectionSubtitle}>
+                {filteredTasks.length} tasks displayed
+              </Text>
+            </View>
           </View>
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filters}
+          >
+            {[
+              'All',
+              'Today',
+              'This Week',
+              'Pending',
+              'Completed',
+            ].map(item => (
+              <TouchableOpacity
+                key={item}
+                style={[
+                  styles.filterButton,
+                  filter === item && styles.activeFilter,
+                ]}
+                onPress={() => setFilter(item)}
+              >
+                <Text
+                  style={[
+                    styles.filterText,
+                    filter === item && styles.activeFilterText,
+                  ]}
+                >
+                  {item}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+
+          {/* TASK LIST */}
+
+          {loading ? (
+            <View style={styles.loadingCard}>
+              <ActivityIndicator
+                size="large"
+                color={theme.primary}
+              />
+
+              <Text style={styles.loadingText}>
+                Loading your study plan...
+              </Text>
+            </View>
+          ) : filteredTasks.length === 0 ? (
+            <View style={styles.emptyCard}>
+              <Text style={styles.emptyIcon}>📖</Text>
+
+              <Text style={styles.emptyTitle}>
+                No study tasks found
+              </Text>
+
+              <Text style={styles.emptySubtitle}>
+                Add your first study task and start building your learning routine.
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.taskList}>
+              {filteredTasks.map(renderTask)}
+            </View>
+          )}
+
+          {/* STUDY TIP */}
 
           <View style={styles.tipCard}>
-            <Text style={styles.tipTitle}>💡 Study Tip</Text>
-            <Text style={styles.tipText}>
-              Break big topics into smaller tasks. A little progress every day
-              can make a big difference!
-            </Text>
+            <Text style={styles.tipIcon}>💡</Text>
+
+            <View style={styles.tipContent}>
+              <Text style={styles.tipTitle}>
+                Daily Study Tip
+              </Text>
+
+              <Text style={styles.tipText}>
+                Break large chapters into smaller tasks. Consistent
+                progress every day creates excellent results.
+              </Text>
+            </View>
           </View>
+
+          <Text style={styles.footer}>
+            MY CAREER • YOUR FUTURE, YOUR JOURNEY
+          </Text>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -336,49 +723,533 @@ export default function StudyPlannerScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F4F6FB' },
-  header: { backgroundColor: '#172554', padding: 24, paddingTop: 30 },
-  headerTitle: { color: '#FFFFFF', fontSize: 26, fontWeight: 'bold' },
-  headerSubtitle: { color: '#DCE5FF', marginTop: 7, fontSize: 14 },
-  progressCard: {
-    backgroundColor: '#FFFFFF', margin: 16, padding: 18,
+  container: {
+    flex: 1,
+    backgroundColor: '#F7F8FC',
+  },
+
+  keyboard: {
+    flex: 1,
+  },
+
+  scrollContent: {
+    paddingBottom: 35,
+  },
+
+  hero: {
+    backgroundColor: theme.dark,
+    paddingHorizontal: 22,
+    paddingTop: 25,
+    paddingBottom: 28,
+    borderBottomLeftRadius: 27,
+    borderBottomRightRadius: 27,
+  },
+
+  heroTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+
+  heroIcon: {
+    width: 46,
+    height: 46,
+    borderRadius: 15,
+    backgroundColor: 'rgba(255,255,255,0.17)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  heroIconText: {
+    fontSize: 23,
+  },
+
+  heroTag: {
+    color: '#FFEDD5',
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1.5,
+  },
+
+  heroTitle: {
+    color: '#FFFFFF',
+    fontSize: 30,
+    fontWeight: '800',
+  },
+
+  heroSubtitle: {
+    color: '#FFEDD5',
+    fontSize: 14,
+    marginTop: 8,
+    lineHeight: 21,
+  },
+
+  dateBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 20,
+    marginTop: 18,
+  },
+
+  dateBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+
+  statsRow: {
+    flexDirection: 'row',
+    paddingHorizontal: 13,
+    marginTop: 16,
+    gap: 9,
+  },
+
+  statCard: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    paddingVertical: 15,
+    paddingHorizontal: 7,
     borderRadius: 16,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#EEF0F5',
+    elevation: 2,
   },
-  sectionTitle: { fontSize: 18, fontWeight: 'bold', color: '#172554', marginBottom: 14 },
-  progressNumber: { fontSize: 30, fontWeight: 'bold', color: '#2563EB', marginBottom: 10 },
-  progressBackground: { height: 10, backgroundColor: '#E5E7EB', borderRadius: 10, overflow: 'hidden' },
-  progressFill: { height: 10, backgroundColor: '#16A34A', borderRadius: 10 },
-  progressCaption: { color: '#64748B', marginTop: 9 },
-  formCard: { backgroundColor: '#FFFFFF', marginHorizontal: 16, padding: 18, borderRadius: 16 },
-  label: { color: '#334155', fontWeight: '600', marginBottom: 7, marginTop: 10 },
+
+  statIcon: {
+    fontSize: 19,
+  },
+
+  statNumber: {
+    color: '#202938',
+    fontSize: 25,
+    fontWeight: '800',
+    marginTop: 5,
+  },
+
+  orangeNumber: {
+    color: '#D97706',
+  },
+
+  greenNumber: {
+    color: '#16A34A',
+  },
+
+  statLabel: {
+    color: '#8992A3',
+    fontSize: 10,
+    fontWeight: '700',
+    marginTop: 3,
+  },
+
+  progressCard: {
+    backgroundColor: '#FFFFFF',
+    marginHorizontal: 16,
+    marginTop: 16,
+    padding: 18,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: '#EEF0F5',
+  },
+
+  progressHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+
+  cardTitle: {
+    color: '#202938',
+    fontSize: 17,
+    fontWeight: '800',
+  },
+
+  muted: {
+    color: '#929AAA',
+    fontSize: 11,
+    marginTop: 5,
+  },
+
+  progressPercent: {
+    color: theme.primary,
+    fontSize: 26,
+    fontWeight: '800',
+  },
+
+  progressTrack: {
+    height: 9,
+    backgroundColor: '#F1E8E2',
+    borderRadius: 10,
+    marginTop: 17,
+    overflow: 'hidden',
+  },
+
+  progressFill: {
+    height: 9,
+    backgroundColor: '#16A34A',
+    borderRadius: 10,
+  },
+
+  progressCaption: {
+    color: '#929AAA',
+    fontSize: 11,
+    marginTop: 9,
+  },
+
+  sectionHeading: {
+    marginHorizontal: 18,
+    marginTop: 27,
+    marginBottom: 13,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+
+  sectionTitle: {
+    color: '#202938',
+    fontSize: 19,
+    fontWeight: '800',
+  },
+
+  sectionSubtitle: {
+    color: '#929AAA',
+    fontSize: 11,
+    marginTop: 5,
+  },
+
+  plusIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 13,
+    backgroundColor: theme.soft,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  plusText: {
+    color: theme.primary,
+    fontSize: 25,
+  },
+
+  formCard: {
+    backgroundColor: '#FFFFFF',
+    marginHorizontal: 16,
+    padding: 17,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: '#EEF0F5',
+  },
+
+  label: {
+    color: '#667085',
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.8,
+    marginBottom: 7,
+    marginTop: 10,
+  },
+
   input: {
-    backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1',
-    borderRadius: 10, padding: 13, fontSize: 15, color: '#172554',
+    backgroundColor: '#FAFBFD',
+    borderWidth: 1,
+    borderColor: '#E7EAF0',
+    borderRadius: 11,
+    paddingHorizontal: 13,
+    paddingVertical: 13,
+    color: '#202938',
+    fontSize: 14,
   },
-  addButton: { backgroundColor: '#2563EB', padding: 15, borderRadius: 10, alignItems: 'center', marginTop: 18 },
-  addButtonText: { color: '#FFFFFF', fontWeight: 'bold', fontSize: 15 },
-  cancelButton: { alignItems: 'center', padding: 12 },
-  cancelText: { color: '#64748B', fontWeight: '600' },
-  listSection: { margin: 16, marginTop: 22 },
-  filter: { paddingVertical: 9, paddingHorizontal: 13, backgroundColor: '#E2E8F0', borderRadius: 20, marginRight: 8, marginBottom: 14 },
-  activeFilter: { backgroundColor: '#172554' },
-  filterText: { color: '#334155', fontWeight: '600' },
-  activeFilterText: { color: '#FFFFFF' },
-  taskCard: { backgroundColor: '#FFFFFF', padding: 14, borderRadius: 13, marginBottom: 10, flexDirection: 'row', alignItems: 'flex-start' },
-  check: { width: 25, height: 25, borderWidth: 2, borderColor: '#2563EB', borderRadius: 7, marginRight: 12, alignItems: 'center', justifyContent: 'center' },
-  checked: { backgroundColor: '#16A34A', borderColor: '#16A34A' },
-  checkText: { color: '#FFFFFF', fontWeight: 'bold' },
-  taskInfo: { flex: 1 },
-  taskSubject: { fontWeight: 'bold', fontSize: 16, color: '#172554' },
-  topic: { color: '#475569', marginTop: 4 },
-  taskDate: { color: '#64748B', fontSize: 12, marginTop: 7 },
-  status: { color: '#2563EB', fontSize: 12, fontWeight: 'bold', marginTop: 5 },
-  doneText: { textDecorationLine: 'line-through', color: '#94A3B8' },
-  actions: { gap: 12, marginLeft: 8 },
-  edit: { color: '#2563EB', fontWeight: 'bold' },
-  delete: { color: '#DC2626', fontWeight: 'bold' },
-  empty: { color: '#64748B', textAlign: 'center', padding: 25, backgroundColor: '#FFFFFF', borderRadius: 12 },
-  tipCard: { backgroundColor: '#DBEAFE', margin: 16, padding: 16, borderRadius: 13, marginBottom: 30 },
-  tipTitle: { color: '#1E40AF', fontWeight: 'bold', fontSize: 16, marginBottom: 7 },
-  tipText: { color: '#1E3A8A', lineHeight: 21 },
+
+  formRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+
+  formHalf: {
+    flex: 1,
+  },
+
+  saveButton: {
+    backgroundColor: theme.primary,
+    padding: 16,
+    borderRadius: 12,
+    alignItems: 'center',
+    marginTop: 20,
+  },
+
+  disabledButton: {
+    opacity: 0.65,
+  },
+
+  saveButtonText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '800',
+  },
+
+  cancelButton: {
+    alignItems: 'center',
+    padding: 13,
+  },
+
+  cancelText: {
+    color: '#64748B',
+    fontWeight: '700',
+  },
+
+  scheduleHeading: {
+    marginHorizontal: 18,
+    marginTop: 28,
+    marginBottom: 12,
+  },
+
+  filters: {
+    paddingHorizontal: 16,
+    paddingBottom: 13,
+  },
+
+  filterButton: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E7EAF0',
+    borderRadius: 22,
+    paddingHorizontal: 15,
+    paddingVertical: 9,
+    marginRight: 8,
+  },
+
+  activeFilter: {
+    backgroundColor: theme.primary,
+    borderColor: theme.primary,
+  },
+
+  filterText: {
+    color: '#64748B',
+    fontWeight: '700',
+    fontSize: 12,
+  },
+
+  activeFilterText: {
+    color: '#FFFFFF',
+  },
+
+  taskList: {
+    paddingHorizontal: 16,
+  },
+
+  taskCard: {
+    flexDirection: 'row',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 15,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#EEF0F5',
+  },
+
+  completedCard: {
+    backgroundColor: '#FAFFFC',
+  },
+
+  checkButton: {
+    width: 27,
+    height: 27,
+    borderRadius: 8,
+    borderWidth: 2,
+    borderColor: theme.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+    marginTop: 2,
+  },
+
+  checkedButton: {
+    backgroundColor: '#16A34A',
+    borderColor: '#16A34A',
+  },
+
+  checkText: {
+    color: '#FFFFFF',
+    fontWeight: '800',
+  },
+
+  taskInfo: {
+    flex: 1,
+  },
+
+  taskHeading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+
+  taskSubject: {
+    color: '#202938',
+    fontSize: 16,
+    fontWeight: '800',
+    flexShrink: 1,
+  },
+
+  statusBadge: {
+    borderRadius: 20,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+  },
+
+  pendingBadge: {
+    backgroundColor: '#FFF7ED',
+  },
+
+  completedBadge: {
+    backgroundColor: '#DCFCE7',
+  },
+
+  statusText: {
+    fontSize: 9,
+    fontWeight: '800',
+  },
+
+  pendingStatus: {
+    color: '#D97706',
+  },
+
+  completedStatus: {
+    color: '#15803D',
+  },
+
+  taskTopic: {
+    color: '#64748B',
+    fontSize: 13,
+    marginTop: 7,
+  },
+
+  taskDate: {
+    color: '#64748B',
+    fontSize: 11,
+    marginTop: 9,
+  },
+
+  taskTime: {
+    color: '#64748B',
+    fontSize: 11,
+    marginTop: 5,
+  },
+
+  doneText: {
+    textDecorationLine: 'line-through',
+    color: '#94A3B8',
+  },
+
+  taskActions: {
+    flexDirection: 'row',
+    marginTop: 13,
+    gap: 18,
+  },
+
+  actionButton: {
+    paddingVertical: 4,
+  },
+
+  editText: {
+    color: theme.dark,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+
+  deleteText: {
+    color: '#DC2626',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+
+  loadingCard: {
+    backgroundColor: '#FFFFFF',
+    marginHorizontal: 16,
+    padding: 30,
+    borderRadius: 16,
+    alignItems: 'center',
+  },
+
+  loadingText: {
+    color: '#64748B',
+    marginTop: 12,
+    fontSize: 13,
+  },
+
+  emptyCard: {
+    backgroundColor: '#FFFFFF',
+    marginHorizontal: 16,
+    padding: 27,
+    borderRadius: 17,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#EEF0F5',
+  },
+
+  emptyIcon: {
+    fontSize: 35,
+    marginBottom: 10,
+  },
+
+  emptyTitle: {
+    color: '#202938',
+    fontSize: 17,
+    fontWeight: '800',
+  },
+
+  emptySubtitle: {
+    color: '#929AAA',
+    fontSize: 12,
+    textAlign: 'center',
+    lineHeight: 19,
+    marginTop: 8,
+  },
+
+  tipCard: {
+    backgroundColor: theme.soft,
+    marginHorizontal: 16,
+    marginTop: 22,
+    padding: 17,
+    borderRadius: 16,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    borderWidth: 1,
+    borderColor: theme.border,
+  },
+
+  tipIcon: {
+    fontSize: 23,
+    marginRight: 12,
+  },
+
+  tipContent: {
+    flex: 1,
+  },
+
+  tipTitle: {
+    color: theme.dark,
+    fontSize: 14,
+    fontWeight: '800',
+    marginBottom: 6,
+  },
+
+  tipText: {
+    color: theme.dark,
+    fontSize: 12,
+    lineHeight: 19,
+  },
+
+  footer: {
+    textAlign: 'center',
+    color: '#A0A7B4',
+    fontSize: 9,
+    fontWeight: '700',
+    letterSpacing: 1,
+    marginTop: 25,
+  },
 });
