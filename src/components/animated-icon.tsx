@@ -123,6 +123,9 @@ export function AnimatedSplashOverlay({
         <Animated.Text style={[styles.tagline, { opacity: logoOpacity }]}>
           YOUR FUTURE STARTS HERE
         </Animated.Text>
+        <Animated.Text style={[styles.credit, { opacity: logoOpacity }]}>
+          BUILT BY ATSADALT360
+        </Animated.Text>
         <View style={styles.loadingTrack}>
           <View style={styles.loadingBar} />
         </View>
@@ -169,13 +172,20 @@ const styles = StyleSheet.create({
     letterSpacing: 2.4,
     marginTop: 10,
   },
+  credit: {
+    color: '#94A3C8',
+    fontSize: 9,
+    fontWeight: '700',
+    letterSpacing: 2,
+    marginTop: 22,
+  },
   loadingTrack: {
     width: 112,
     height: 3,
     borderRadius: 3,
     backgroundColor: '#263B70',
     overflow: 'hidden',
-    marginTop: 28,
+    marginTop: 20,
   },
   loadingBar: {
     width: '62%',
