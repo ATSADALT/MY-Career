@@ -1,18 +1,18 @@
 import { featureThemes } from '../lib/featureThemes';
 
-import AsyncStorage from '../lib/userStorage';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import {
-    ActivityIndicator,
-    Alert,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  Alert,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import AsyncStorage from '../lib/userStorage';
 
 const STORAGE_KEY = '@my_career_interview_progress';
 
@@ -266,10 +266,13 @@ export default function InterviewPrepScreen() {
       >
         <View style={styles.header}>
           <TouchableOpacity
-            onPress={() => router.back()}
+            onPress={() => {
+              if (router.canGoBack()) router.back();
+              else router.replace('/');
+            }}
             style={styles.backButton}
           >
-            <Text style={styles.backText}>‹ Back</Text>
+            <Text style={styles.backText}>← Back</Text>
           </TouchableOpacity>
 
           <Text style={styles.eyebrow}>BUILD YOUR CONFIDENCE</Text>
@@ -505,13 +508,13 @@ const styles = StyleSheet.create({
   },
   backButton: {
     alignSelf: 'flex-start',
+    backgroundColor: '#E5E7EB',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
     marginBottom: 22,
   },
-  backText: {
-    color: featureThemes.interview.primary,
-    fontSize: 16,
-    fontWeight: '700',
-  },
+  backText: { color: '#1F2937', fontSize: 15, fontWeight: '700' },
   eyebrow: {
     color: featureThemes.interview.primary,
     fontSize: 11,

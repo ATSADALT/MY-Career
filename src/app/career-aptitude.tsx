@@ -1,14 +1,13 @@
-import { featureThemes } from '../lib/featureThemes';
-
+import { router } from 'expo-router';
 import { useState } from 'react';
 import {
-    Alert,
-    SafeAreaView,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  Alert,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 
 type Career = {
@@ -198,6 +197,14 @@ const QUESTIONS: Question[] = [
 ];
 
 export default function CareerAptitudeScreen() {
+  const handleScreenBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/');
+    }
+  };
+
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [showResults, setShowResults] = useState(false);
@@ -269,6 +276,17 @@ export default function CareerAptitudeScreen() {
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
         >
+          <View style={styles.globalBackHeader}>
+            <TouchableOpacity
+              style={styles.globalBackButton}
+              onPress={handleScreenBack}
+              accessibilityRole="button"
+              accessibilityLabel="Go back"
+            >
+              <Text style={styles.globalBackArrow}>←</Text>
+              <Text style={styles.globalBackText}>Back</Text>
+            </TouchableOpacity>
+          </View>
           <View style={styles.resultHeader}>
             <Text style={styles.resultEmoji}>🎉</Text>
             <Text style={styles.resultEyebrow}>YOUR ASSESSMENT RESULTS</Text>
@@ -350,6 +368,17 @@ export default function CareerAptitudeScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
+        <View style={styles.globalBackHeader}>
+          <TouchableOpacity
+            style={styles.globalBackButton}
+            onPress={handleScreenBack}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+          >
+            <Text style={styles.globalBackArrow}>←</Text>
+            <Text style={styles.globalBackText}>Back</Text>
+          </TouchableOpacity>
+        </View>
         <View style={styles.header}>
           <Text style={styles.eyebrow}>KNOW YOURSELF BETTER</Text>
           <Text style={styles.title}>Career Aptitude Test</Text>
@@ -459,6 +488,31 @@ export default function CareerAptitudeScreen() {
 }
 
 const styles = StyleSheet.create({
+  globalBackHeader: {
+    marginBottom: 10,
+  },
+  globalBackButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    minHeight: 42,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    backgroundColor: '#E2E8F0',
+  },
+  globalBackArrow: {
+    fontSize: 16,
+    color: '#1E293B',
+    fontWeight: '600',
+    marginRight: 6,
+    lineHeight: 20,
+  },
+  globalBackText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1E293B',
+  },
   container: {
     flex: 1,
     backgroundColor: '#F4F6FC',

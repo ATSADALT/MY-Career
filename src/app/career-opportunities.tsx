@@ -1,20 +1,20 @@
-import { featureThemes } from '../lib/featureThemes';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import {
-    ActivityIndicator,
-    Alert,
-    Linking,
-    Pressable,
-    SafeAreaView,
-    ScrollView,
-    StatusBar,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
+  ActivityIndicator,
+  Alert,
+  Linking,
+  Pressable,
+  SafeAreaView,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from 'react-native';
+import { featureThemes } from '../lib/featureThemes';
 
 const SAVED_KEY = '@my_career_all_saved_opportunities';
 
@@ -1087,10 +1087,14 @@ export default function CareerOpportunitiesScreen() {
         contentContainerStyle={styles.scrollContent}
       >
         <View style={styles.header}>
-          <Pressable onPress={() => router.back()}>
-            <Text style={styles.backText}>
-              ‹ Back
-            </Text>
+          <Pressable
+            onPress={() => {
+              if (router.canGoBack()) router.back();
+              else router.replace('/');
+            }}
+            style={styles.backButton}
+          >
+            <Text style={styles.backText}>← Back</Text>
           </Pressable>
 
           <Text style={styles.logo}>
@@ -1548,12 +1552,15 @@ const styles = StyleSheet.create({
     paddingTop: 15,
     paddingBottom: 20,
   },
-  backText: {
-    color: '#4338CA',
-    fontSize: 15,
-    fontWeight: '700',
+  backButton: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#E5E7EB',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
     marginBottom: 20,
   },
+  backText: { color: '#1F2937', fontSize: 15, fontWeight: '700' },
   logo: {
     color: '#4F46E5',
     fontSize: 12,

@@ -4,10 +4,11 @@ import {
   signInWithEmailAndPassword,
   signOut,
 } from 'firebase/auth';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Animated,
   ScrollView,
   StyleSheet,
   Text,
@@ -24,6 +25,34 @@ export default function LoginScreen() {
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+
+  // Entrance animations
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useRef(new Animated.Value(35)).current;
+  const logoScale = useRef(new Animated.Value(0.75)).current;
+  const buttonScale = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 850,
+        useNativeDriver: true,
+      }),
+      Animated.spring(slideAnim, {
+        toValue: 0,
+        friction: 8,
+        tension: 45,
+        useNativeDriver: true,
+      }),
+      Animated.spring(logoScale, {
+        toValue: 1,
+        friction: 5,
+        tension: 50,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [fadeAnim, slideAnim, logoScale]);
 
   const normalizedEmail = email.trim().toLowerCase();
 
@@ -81,10 +110,7 @@ export default function LoginScreen() {
           'Account not found',
           'You do not have an account with this email address. Please create a new account.',
           [
-            {
-              text: 'Cancel',
-              style: 'cancel',
-            },
+            { text: 'Cancel', style: 'cancel' },
             {
               text: 'Sign Up',
               onPress: () => router.replace('/signup'),
@@ -114,10 +140,17 @@ export default function LoginScreen() {
     }
   };
 
-  // Navigate to the separate Forgot Password screen.
   const handleForgotPassword = () => {
     setError('');
     router.push('/forgot-password');
+  };
+
+  const animateButton = (pressed: boolean) => {
+    Animated.spring(buttonScale, {
+      toValue: pressed ? 0.96 : 1,
+      friction: 5,
+      useNativeDriver: true,
+    }).start();
   };
 
   return (
@@ -125,91 +158,138 @@ export default function LoginScreen() {
       contentContainerStyle={styles.container}
       keyboardShouldPersistTaps="handled"
     >
-      <Text style={styles.logo}>My Career</Text>
-
-      <Text style={styles.heading}>Welcome Back!</Text>
-
-      <Text style={styles.subtitle}>
-        Login to continue building your future.
-      </Text>
-
-      <Text style={styles.label}>Email Address</Text>
-
-      <TextInput
-        style={styles.input}
-        placeholder="Enter your email"
-        placeholderTextColor="#94A3B8"
-        value={email}
-        onChangeText={(value) => {
-          setEmail(value);
-          setError('');
-        }}
-        keyboardType="email-address"
-        autoCapitalize="none"
-        autoCorrect={false}
-      />
-
-      <Text style={styles.label}>Password</Text>
-
-      <View style={styles.passwordContainer}>
-        <TextInput
-          style={styles.passwordInput}
-          placeholder="Enter your password"
-          placeholderTextColor="#94A3B8"
-          value={password}
-          onChangeText={(value) => {
-            setPassword(value);
-            setError('');
-          }}
-          secureTextEntry={!showPassword}
-          autoCapitalize="none"
-        />
-
-        <TouchableOpacity
-          onPress={() => setShowPassword(!showPassword)}
-          accessibilityRole="button"
+      <Animated.View
+        style={[
+          styles.content,
+          {
+            opacity: fadeAnim,
+            transform: [{ translateY: slideAnim }],
+          },
+        ]}
+      >
+        <Animated.View
+          style={[
+            styles.logoContainer,
+            { transform: [{ scale: logoScale }] },
+          ]}
         >
-          <Text style={styles.showText}>
-            {showPassword ? 'Hide' : 'Show'}
+          <View style={styles.logoCircle}>
+            <Text style={styles.logoIcon}>🎓</Text>
+          </View>
+
+          <Text style={styles.logo}>My Career</Text>
+          <Text style={styles.logoTagline}>
+            Your Future Starts Here
           </Text>
-        </TouchableOpacity>
-      </View>
+        </Animated.View>
 
-      {error ? (
-        <View style={styles.errorBox}>
-          <Text style={styles.errorText}>⚠ {error}</Text>
+        <View style={styles.card}>
+          <Text style={styles.heading}>Welcome Back!</Text>
+
+          <Text style={styles.subtitle}>
+            Login to continue building your future.
+          </Text>
+
+          <Text style={styles.label}>Email Address</Text>
+
+          <TextInput
+            style={styles.input}
+            placeholder="Enter your email"
+            placeholderTextColor="#94A3B8"
+            value={email}
+            onChangeText={(value) => {
+              setEmail(value);
+              setError('');
+            }}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
+
+          <Text style={styles.label}>Password</Text>
+
+          <View style={styles.passwordContainer}>
+            <TextInput
+              style={styles.passwordInput}
+              placeholder="Enter your password"
+              placeholderTextColor="#94A3B8"
+              value={password}
+              onChangeText={(value) => {
+                setPassword(value);
+                setError('');
+              }}
+              secureTextEntry={!showPassword}
+              autoCapitalize="none"
+            />
+
+            <TouchableOpacity
+              onPress={() => setShowPassword(!showPassword)}
+              accessibilityRole="button"
+            >
+              <Text style={styles.showText}>
+                {showPassword ? 'Hide' : 'Show'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {error ? (
+            <View style={styles.errorBox}>
+              <Text style={styles.errorText}>⚠ {error}</Text>
+            </View>
+          ) : null}
+
+          <TouchableOpacity
+            style={styles.forgotContainer}
+            onPress={handleForgotPassword}
+            accessibilityRole="button"
+          >
+            <Text style={styles.forgotText}>
+              Forgot Password?
+            </Text>
+          </TouchableOpacity>
+
+          <Animated.View
+            style={{ transform: [{ scale: buttonScale }] }}
+          >
+            <TouchableOpacity
+              style={[styles.button, loading && styles.disabledButton]}
+              onPress={handleLogin}
+              onPressIn={() => animateButton(true)}
+              onPressOut={() => animateButton(false)}
+              disabled={loading}
+              activeOpacity={0.85}
+            >
+              {loading ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text style={styles.buttonText}>Login →</Text>
+              )}
+            </TouchableOpacity>
+          </Animated.View>
+
+          <View style={styles.divider}>
+            <View style={styles.line} />
+            <Text style={styles.orText}>OR</Text>
+            <View style={styles.line} />
+          </View>
+
+          <View style={styles.footer}>
+            <Text style={styles.footerText}>
+              Don't have an account?{' '}
+            </Text>
+
+            <TouchableOpacity
+              onPress={() => router.push('/signup')}
+            >
+              <Text style={styles.link}>Sign Up</Text>
+            </TouchableOpacity>
+          </View>
         </View>
-      ) : null}
 
-      <TouchableOpacity
-        style={styles.forgotContainer}
-        onPress={handleForgotPassword}
-        accessibilityRole="button"
-      >
-        <Text style={styles.forgotText}>Forgot Password?</Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity
-        style={[styles.button, loading && styles.disabledButton]}
-        onPress={handleLogin}
-        disabled={loading}
-      >
-        {loading ? (
-          <ActivityIndicator color="#FFFFFF" />
-        ) : (
-          <Text style={styles.buttonText}>Login</Text>
-        )}
-      </TouchableOpacity>
-
-      <View style={styles.footer}>
-        <Text style={styles.footerText}>
-          Don't have an account?{' '}
+        <Text style={styles.bottomText}>
+          Build your skills. Discover opportunities. Shape your future.
         </Text>
-
-        <TouchableOpacity onPress={() => router.push('/signup')}>
-          <Text style={styles.link}>Sign Up</Text>
-        </TouchableOpacity>
-      </View>
+      </Animated.View>
     </ScrollView>
   );
 }
@@ -217,16 +297,54 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
-    backgroundColor: '#F5F7FB',
-    padding: 25,
+    backgroundColor: '#EEF4FF',
     justifyContent: 'center',
+    padding: 22,
+  },
+  content: {
+    width: '100%',
+    maxWidth: 480,
+    alignSelf: 'center',
+  },
+  logoContainer: {
+    alignItems: 'center',
+    marginBottom: 28,
+  },
+  logoCircle: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    backgroundColor: '#DBEAFE',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  logoIcon: {
+    fontSize: 38,
   },
   logo: {
     fontSize: 30,
     fontWeight: 'bold',
     color: '#2563EB',
     textAlign: 'center',
-    marginBottom: 25,
+  },
+  logoTagline: {
+    color: '#64748B',
+    fontSize: 13,
+    marginTop: 5,
+    letterSpacing: 1,
+  },
+  card: {
+    backgroundColor: '#FFFFFF',
+    padding: 25,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    shadowColor: '#1E40AF',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.09,
+    shadowRadius: 18,
+    elevation: 5,
   },
   heading: {
     fontSize: 27,
@@ -235,24 +353,24 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   subtitle: {
-    fontSize: 15,
+    fontSize: 14,
     color: '#64748B',
     textAlign: 'center',
     marginTop: 8,
-    marginBottom: 30,
+    marginBottom: 25,
   },
   label: {
     fontSize: 14,
     fontWeight: '600',
     color: '#334155',
-    marginBottom: 7,
-    marginTop: 12,
+    marginBottom: 8,
+    marginTop: 13,
   },
   input: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F8FAFC',
     borderWidth: 1,
     borderColor: '#DCE3EE',
-    borderRadius: 12,
+    borderRadius: 13,
     padding: 15,
     fontSize: 15,
     color: '#172554',
@@ -260,10 +378,10 @@ const styles = StyleSheet.create({
   passwordContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F8FAFC',
     borderWidth: 1,
     borderColor: '#DCE3EE',
-    borderRadius: 12,
+    borderRadius: 13,
     paddingHorizontal: 15,
   },
   passwordInput: {
@@ -292,7 +410,7 @@ const styles = StyleSheet.create({
   },
   forgotContainer: {
     alignItems: 'flex-end',
-    marginTop: 15,
+    marginTop: 16,
   },
   forgotText: {
     color: '#2563EB',
@@ -301,9 +419,14 @@ const styles = StyleSheet.create({
   button: {
     backgroundColor: '#2563EB',
     padding: 17,
-    borderRadius: 12,
+    borderRadius: 13,
     alignItems: 'center',
-    marginTop: 28,
+    marginTop: 26,
+    shadowColor: '#2563EB',
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 4,
   },
   disabledButton: {
     opacity: 0.65,
@@ -313,11 +436,27 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: 'bold',
   },
+  divider: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 25,
+    marginBottom: 20,
+  },
+  line: {
+    flex: 1,
+    height: 1,
+    backgroundColor: '#E2E8F0',
+  },
+  orText: {
+    color: '#94A3B8',
+    fontSize: 12,
+    fontWeight: '600',
+    marginHorizontal: 12,
+  },
   footer: {
     flexDirection: 'row',
     justifyContent: 'center',
-    marginTop: 25,
-    marginBottom: 20,
+    flexWrap: 'wrap',
   },
   footerText: {
     color: '#64748B',
@@ -325,5 +464,12 @@ const styles = StyleSheet.create({
   link: {
     color: '#2563EB',
     fontWeight: 'bold',
+  },
+  bottomText: {
+    color: '#94A3B8',
+    fontSize: 12,
+    textAlign: 'center',
+    marginTop: 25,
+    lineHeight: 19,
   },
 });

@@ -1,26 +1,26 @@
-
 import { router } from 'expo-router';
 import {
-    createUserWithEmailAndPassword,
-    sendEmailVerification,
-    signOut,
-    updateProfile,
+  createUserWithEmailAndPassword,
+  sendEmailVerification,
+  signOut,
+  updateProfile,
 } from 'firebase/auth';
 import {
-    doc,
-    serverTimestamp,
-    setDoc,
+  doc,
+  serverTimestamp,
+  setDoc,
 } from 'firebase/firestore';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
-    ActivityIndicator,
-    Alert,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  Alert,
+  Animated,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 
 import { auth, db } from '../lib/firebase';
@@ -31,6 +31,44 @@ export default function SignupScreen() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
+  // Entrance animations
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useRef(new Animated.Value(40)).current;
+  const logoScale = useRef(new Animated.Value(0.75)).current;
+  const buttonScale = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 850,
+        useNativeDriver: true,
+      }),
+      Animated.spring(slideAnim, {
+        toValue: 0,
+        friction: 8,
+        tension: 45,
+        useNativeDriver: true,
+      }),
+      Animated.spring(logoScale, {
+        toValue: 1,
+        friction: 5,
+        tension: 50,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [fadeAnim, slideAnim, logoScale]);
+
+  const animateButton = (pressed: boolean) => {
+    Animated.spring(buttonScale, {
+      toValue: pressed ? 0.96 : 1,
+      friction: 5,
+      useNativeDriver: true,
+    }).start();
+  };
 
   const handleSignup = async () => {
     if (!name.trim() || !email.trim() || !password || !confirmPassword) {
@@ -38,8 +76,16 @@ export default function SignupScreen() {
       return;
     }
 
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      Alert.alert('Invalid email', 'Please enter a valid email address.');
+      return;
+    }
+
     if (password.length < 6) {
-      Alert.alert('Weak password', 'Password must contain at least 6 characters.');
+      Alert.alert(
+        'Weak password',
+        'Password must contain at least 6 characters.'
+      );
       return;
     }
 
@@ -51,9 +97,11 @@ export default function SignupScreen() {
     setLoading(true);
 
     try {
+      const normalizedEmail = email.trim().toLowerCase();
+
       const userCredential = await createUserWithEmailAndPassword(
         auth,
-        email.trim().toLowerCase(),
+        normalizedEmail,
         password
       );
 
@@ -66,7 +114,7 @@ export default function SignupScreen() {
       await setDoc(doc(db, 'users', user.uid), {
         uid: user.uid,
         name: name.trim(),
-        email: email.trim().toLowerCase(),
+        email: normalizedEmail,
         phone: '',
         education: '',
         college: '',
@@ -105,7 +153,8 @@ export default function SignupScreen() {
       } else if (errorCode === 'auth/weak-password') {
         message = 'Please choose a stronger password.';
       } else if (errorCode === 'permission-denied') {
-        message = 'Database access denied. Please check Firebase security rules.';
+        message =
+          'Database access denied. Please check Firebase security rules.';
       }
 
       Alert.alert('Registration failed', message);
@@ -115,73 +164,166 @@ export default function SignupScreen() {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.logo}>My Career</Text>
-
-      <Text style={styles.heading}>Create Account</Text>
-
-      <Text style={styles.subtitle}>
-        Start building your future with us.
-      </Text>
-
-      <Text style={styles.label}>Full Name</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="Enter your full name"
-        value={name}
-        onChangeText={setName}
-        autoCapitalize="words"
-      />
-
-      <Text style={styles.label}>Email Address</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="Enter your email"
-        value={email}
-        onChangeText={setEmail}
-        keyboardType="email-address"
-        autoCapitalize="none"
-      />
-
-      <Text style={styles.label}>Password</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="Create a password"
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-      />
-
-      <Text style={styles.label}>Confirm Password</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="Enter password again"
-        value={confirmPassword}
-        onChangeText={setConfirmPassword}
-        secureTextEntry
-      />
-
-      <TouchableOpacity
-        style={styles.button}
-        onPress={handleSignup}
-        disabled={loading}
+    <ScrollView
+      contentContainerStyle={styles.container}
+      keyboardShouldPersistTaps="handled"
+    >
+      <Animated.View
+        style={[
+          styles.content,
+          {
+            opacity: fadeAnim,
+            transform: [{ translateY: slideAnim }],
+          },
+        ]}
       >
-        {loading ? (
-          <ActivityIndicator color="#FFFFFF" />
-        ) : (
-          <Text style={styles.buttonText}>Create Account</Text>
-        )}
-      </TouchableOpacity>
+        <Animated.View
+          style={[
+            styles.logoContainer,
+            { transform: [{ scale: logoScale }] },
+          ]}
+        >
+          <View style={styles.logoCircle}>
+            <Text style={styles.logoIcon}>🎓</Text>
+          </View>
 
-      <View style={styles.footer}>
-        <Text style={styles.footerText}>
-          Already have an account? 
+          <Text style={styles.logo}>My Career</Text>
+
+          <Text style={styles.logoTagline}>
+            Your Future Starts Here
+          </Text>
+        </Animated.View>
+
+        <View style={styles.card}>
+          <Text style={styles.heading}>Create Account</Text>
+
+          <Text style={styles.subtitle}>
+            Start building your future with us.
+          </Text>
+
+          <Text style={styles.label}>Full Name</Text>
+
+          <TextInput
+            style={styles.input}
+            placeholder="Enter your full name"
+            placeholderTextColor="#94A3B8"
+            value={name}
+            onChangeText={setName}
+            autoCapitalize="words"
+          />
+
+          <Text style={styles.label}>Email Address</Text>
+
+          <TextInput
+            style={styles.input}
+            placeholder="Enter your email"
+            placeholderTextColor="#94A3B8"
+            value={email}
+            onChangeText={setEmail}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
+
+          <Text style={styles.label}>Password</Text>
+
+          <View style={styles.passwordContainer}>
+            <TextInput
+              style={styles.passwordInput}
+              placeholder="Create a password"
+              placeholderTextColor="#94A3B8"
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry={!showPassword}
+              autoCapitalize="none"
+            />
+
+            <TouchableOpacity
+              onPress={() => setShowPassword(!showPassword)}
+              accessibilityRole="button"
+            >
+              <Text style={styles.showText}>
+                {showPassword ? 'Hide' : 'Show'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          <Text style={styles.passwordHint}>
+            Password must contain at least 6 characters.
+          </Text>
+
+          <Text style={styles.label}>Confirm Password</Text>
+
+          <View style={styles.passwordContainer}>
+            <TextInput
+              style={styles.passwordInput}
+              placeholder="Enter password again"
+              placeholderTextColor="#94A3B8"
+              value={confirmPassword}
+              onChangeText={setConfirmPassword}
+              secureTextEntry={!showConfirmPassword}
+              autoCapitalize="none"
+            />
+
+            <TouchableOpacity
+              onPress={() =>
+                setShowConfirmPassword(!showConfirmPassword)
+              }
+              accessibilityRole="button"
+            >
+              <Text style={styles.showText}>
+                {showConfirmPassword ? 'Hide' : 'Show'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          <Animated.View
+            style={{ transform: [{ scale: buttonScale }] }}
+          >
+            <TouchableOpacity
+              style={[
+                styles.button,
+                loading && styles.disabledButton,
+              ]}
+              onPress={handleSignup}
+              onPressIn={() => animateButton(true)}
+              onPressOut={() => animateButton(false)}
+              disabled={loading}
+              activeOpacity={0.85}
+            >
+              {loading ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text style={styles.buttonText}>
+                  Create Account →
+                </Text>
+              )}
+            </TouchableOpacity>
+          </Animated.View>
+
+          <View style={styles.divider}>
+            <View style={styles.line} />
+            <Text style={styles.orText}>OR</Text>
+            <View style={styles.line} />
+          </View>
+
+          <View style={styles.footer}>
+            <Text style={styles.footerText}>
+              Already have an account?{' '}
+            </Text>
+
+            <TouchableOpacity
+              onPress={() => router.replace('/login')}
+            >
+              <Text style={styles.link}>Login</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        <Text style={styles.bottomText}>
+          Build your skills. Discover opportunities. Shape your future.
         </Text>
-
-        <TouchableOpacity onPress={() => router.push('/login')}>
-          <Text style={styles.link}>Login</Text>
-        </TouchableOpacity>
-      </View>
+      </Animated.View>
     </ScrollView>
   );
 }
@@ -189,16 +331,54 @@ export default function SignupScreen() {
 const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
-    backgroundColor: '#F5F7FB',
-    padding: 25,
+    backgroundColor: '#EEF4FF',
     justifyContent: 'center',
+    padding: 22,
+  },
+  content: {
+    width: '100%',
+    maxWidth: 480,
+    alignSelf: 'center',
+  },
+  logoContainer: {
+    alignItems: 'center',
+    marginBottom: 25,
+  },
+  logoCircle: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    backgroundColor: '#DBEAFE',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  logoIcon: {
+    fontSize: 38,
   },
   logo: {
     fontSize: 30,
     fontWeight: 'bold',
     color: '#2563EB',
     textAlign: 'center',
-    marginBottom: 25,
+  },
+  logoTagline: {
+    color: '#64748B',
+    fontSize: 13,
+    marginTop: 5,
+    letterSpacing: 1,
+  },
+  card: {
+    backgroundColor: '#FFFFFF',
+    padding: 25,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    shadowColor: '#1E40AF',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.09,
+    shadowRadius: 18,
+    elevation: 5,
   },
   heading: {
     fontSize: 27,
@@ -207,45 +387,94 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   subtitle: {
-    fontSize: 15,
+    fontSize: 14,
     color: '#64748B',
     textAlign: 'center',
     marginTop: 8,
-    marginBottom: 30,
+    marginBottom: 20,
   },
   label: {
     fontSize: 14,
     fontWeight: '600',
     color: '#334155',
-    marginBottom: 7,
-    marginTop: 12,
+    marginBottom: 8,
+    marginTop: 13,
   },
   input: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F8FAFC',
     borderWidth: 1,
     borderColor: '#DCE3EE',
-    borderRadius: 12,
+    borderRadius: 13,
     padding: 15,
     fontSize: 15,
     color: '#172554',
   },
+  passwordContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#DCE3EE',
+    borderRadius: 13,
+    paddingHorizontal: 15,
+  },
+  passwordInput: {
+    flex: 1,
+    paddingVertical: 15,
+    fontSize: 15,
+    color: '#172554',
+  },
+  showText: {
+    color: '#2563EB',
+    fontWeight: 'bold',
+    padding: 5,
+  },
+  passwordHint: {
+    fontSize: 11,
+    color: '#94A3B8',
+    marginTop: 6,
+  },
   button: {
     backgroundColor: '#2563EB',
     padding: 17,
-    borderRadius: 12,
+    borderRadius: 13,
     alignItems: 'center',
     marginTop: 28,
+    shadowColor: '#2563EB',
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  disabledButton: {
+    opacity: 0.65,
   },
   buttonText: {
     color: '#FFFFFF',
     fontSize: 16,
     fontWeight: 'bold',
   },
+  divider: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 25,
+    marginBottom: 20,
+  },
+  line: {
+    flex: 1,
+    height: 1,
+    backgroundColor: '#E2E8F0',
+  },
+  orText: {
+    color: '#94A3B8',
+    fontSize: 12,
+    fontWeight: '600',
+    marginHorizontal: 12,
+  },
   footer: {
     flexDirection: 'row',
     justifyContent: 'center',
-    marginTop: 25,
-    marginBottom: 20,
+    flexWrap: 'wrap',
   },
   footerText: {
     color: '#64748B',
@@ -253,5 +482,12 @@ const styles = StyleSheet.create({
   link: {
     color: '#2563EB',
     fontWeight: 'bold',
+  },
+  bottomText: {
+    color: '#94A3B8',
+    fontSize: 12,
+    textAlign: 'center',
+    marginTop: 23,
+    lineHeight: 19,
   },
 });

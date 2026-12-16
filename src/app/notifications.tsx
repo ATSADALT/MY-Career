@@ -1,6 +1,5 @@
-import { featureThemes } from '../lib/featureThemes';
+import { router } from 'expo-router';
 
-import AsyncStorage from '../lib/userStorage';
 import * as Notifications from 'expo-notifications';
 import { useEffect, useState } from 'react';
 import {
@@ -14,6 +13,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import AsyncStorage from '../lib/userStorage';
 
 const STORAGE_KEY = '@my_career_reminders';
 
@@ -44,6 +44,14 @@ Notifications.setNotificationHandler({
 });
 
 export default function NotificationsScreen() {
+  const handleBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/');
+    }
+  };
+
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -289,6 +297,15 @@ export default function NotificationsScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={handleBack}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+        >
+          <Text style={styles.backButtonText}>← Back</Text>
+        </TouchableOpacity>
+
         <View style={styles.header}>
           <Text style={styles.eyebrow}>STAY ORGANIZED</Text>
           <Text style={styles.headerTitle}>Notifications & Reminders</Text>
@@ -489,6 +506,21 @@ export default function NotificationsScreen() {
 }
 
 const styles = StyleSheet.create({
+  backButton: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#E2E8F0',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+    marginBottom: 14,
+  },
+  backButtonText: {
+    color: '#172554',
+    fontSize: 16,
+    fontWeight: '600',
+  },
   container: {
     flex: 1,
     backgroundColor: '#F4F6FC',

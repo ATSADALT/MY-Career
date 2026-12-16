@@ -1,17 +1,17 @@
-import { featureThemes } from '../lib/featureThemes';
-import AsyncStorage from '../lib/userStorage';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
-    ActivityIndicator,
-    Linking,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    View,
+  ActivityIndicator,
+  Linking,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { featureThemes } from '../lib/featureThemes';
+import AsyncStorage from '../lib/userStorage';
 
 const PROGRESS_KEY = '@my_career_placement_lessons';
 const RESULTS_KEY = '@my_career_placement_mock_results';
@@ -781,7 +781,13 @@ export default function PlacementPreparationScreen() {
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.header}>
-          <Pressable onPress={() => router.back()}>
+          <Pressable
+            onPress={() => {
+              if (router.canGoBack()) router.back();
+              else router.replace('/');
+            }}
+            style={styles.backButton}
+          >
             <Text style={styles.backText}>← Back</Text>
           </Pressable>
           <Text style={styles.logo}>MY CAREER</Text>
@@ -1208,7 +1214,8 @@ const styles = StyleSheet.create({
   loadingText: { marginTop: 12, color: '#64748B' },
   scrollContent: { paddingBottom: 30 },
   header: { paddingHorizontal: 22, paddingTop: 18, paddingBottom: 20 },
-  backText: { color: featureThemes.placementPrep.primary, fontWeight: 'bold', fontSize: 15, marginBottom: 18 },
+  backButton: { alignSelf: 'flex-start', backgroundColor: '#E5E7EB', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 9, marginBottom: 18 },
+  backText: { color: '#1F2937', fontWeight: '700', fontSize: 15 },
   logo: { fontSize: 14, fontWeight: '900', color: featureThemes.placementPrep.primary, letterSpacing: 1 },
   title: { fontSize: 26, fontWeight: 'bold', color: '#172554', marginTop: 15 },
   subtitle: { fontSize: 13, color: '#64748B', marginTop: 7, lineHeight: 20 },

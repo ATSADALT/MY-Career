@@ -76,6 +76,14 @@ function calculateStreak(dates: string[]) {
 export default function ProfileScreen() {
   const [tasks, setTasks] = useState<StudyTask[]>([]);
 
+  const handleBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/');
+    }
+  };
+
   // Logout handler for both website and Android
   const handleLogout = async () => {
     const performLogout = async () => {
@@ -202,6 +210,15 @@ export default function ProfileScreen() {
       contentContainerStyle={styles.container}
       showsVerticalScrollIndicator={false}
     >
+      <TouchableOpacity
+        style={styles.backButton}
+        onPress={handleBack}
+        accessibilityRole="button"
+        accessibilityLabel="Go back"
+      >
+        <Text style={styles.backButtonText}>← Back</Text>
+      </TouchableOpacity>
+
       <Text style={styles.logo}>MY CAREER 🚀</Text>
 
       <Text style={styles.heading}>My Profile</Text>
@@ -398,6 +415,23 @@ const styles = StyleSheet.create({
   container: {
     padding: 20,
     paddingBottom: 40,
+  },
+  backButton: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 42,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    marginTop: 4,
+    marginBottom: 8,
+    borderRadius: 12,
+    backgroundColor: '#E2E8F0',
+  },
+  backButtonText: {
+    color: '#1E293B',
+    fontSize: 16,
+    fontWeight: '600',
   },
   logo: {
     fontSize: 25,
