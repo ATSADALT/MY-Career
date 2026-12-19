@@ -247,16 +247,34 @@ exports.reviewSkillProject = onCallable(async (request) => {
     throw new CallableError("invalid-argument", "A valid submission and review decision are required.");
   }
   const ref = assessmentDb.collection("projectSubmissions").doc(submissionId);
-  await assessmentDb.runTransaction(async (tx) => {
-    const snap = await tx.get(ref);
-    if (!snap.exists) throw new CallableError("not-found", "Project submission not found.");
-    if (snap.data().status !== "under_review") throw new CallableError("failed-precondition", "This submission has already been reviewed.");
-    tx.update(ref, {
-      status: decision, feedback, reviewedBy: reviewerUid,
-      reviewedAt: adminSdk.firestore.FieldValue.serverTimestamp(),
-    });
+  const submissionSnap = await ref.get();
+  if (!submissionSnap.exists) throw new CallableError("not-found", "Project submission not found.");
+  if (submissionSnap.data().status !== "under_review") {
+    throw new CallableError("failed-precondition", "This submission has already been reviewed.");
+  }
+  await ref.update({
+    status: decision, feedback, reviewedBy: reviewerUid,
+    reviewedAt: adminSdk.firestore.FieldValue.serverTimestamp(),
   });
-  return { submissionId, status: decision };
+
+  let certificateId = null;
+  if (decision === "passed") {
+    const submission = submissionSnap.data();
+    const profile = await assessmentDb.collection("users").doc(submission.uid).get();
+    const certificateRef = assessmentDb.collection("certificates").doc();
+    await certificateRef.create({
+      uid: submission.uid,
+      studentName: profile.exists ? (profile.data().name || "Student") : "Student",
+      assessmentId: submission.projectId,
+      courseName: submission.title,
+      level: "Project",
+      score: null,
+      issuedAt: adminSdk.firestore.FieldValue.serverTimestamp(),
+      status: "valid",
+    });
+    certificateId = certificateRef.id;
+  }
+  return { submissionId, status: decision, certificateId };
 });
 
 exports.verifySkillCertificate = onRequest(async (req, res) => {
