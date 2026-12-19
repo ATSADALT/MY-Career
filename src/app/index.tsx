@@ -73,6 +73,13 @@ const features = [
     accent: featureThemes.hackathons.primary,
   },
   {
+    icon: '⌨️',
+    title: 'Coding Lab',
+    description: 'Write code and prepare for coding challenges',
+    color: featureThemes.coding.soft,
+    accent: featureThemes.coding.primary,
+  },
+  {
     icon: '💻',
     title: 'Coding Practice',
     description: 'Solve programming questions',
@@ -176,6 +183,8 @@ export default function HomeScreen() {
       router.push('/placement-preparation' as never);
     } else if (title === 'Hackathons & Events') {
       router.push('/hackathons-events' as never);
+    } else if (title === 'Coding Lab') {
+      router.push('/coding-lab' as never);
     } else if (title === 'Coding Practice') {
       router.push('/coding-practice' as never);
     } else if (title === 'My Progress') {
