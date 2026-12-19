@@ -15,6 +15,7 @@ import {
   ActivityIndicator,
   Alert,
   Animated,
+  Modal,
   ScrollView,
   StyleSheet,
   Text,
@@ -33,6 +34,8 @@ export default function SignupScreen() {
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [verificationModalVisible, setVerificationModalVisible] = useState(false);
+  const [verificationEmail, setVerificationEmail] = useState('');
 
   // Entrance animations
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -128,16 +131,8 @@ export default function SignupScreen() {
       await sendEmailVerification(user);
       await signOut(auth);
 
-      Alert.alert(
-        'Verify your email',
-        'We sent a verification link to your email address. Open that link, then return here and log in.',
-        [
-          {
-            text: 'Continue',
-            onPress: () => router.replace('/login'),
-          },
-        ]
-      );
+      setVerificationEmail(normalizedEmail);
+      setVerificationModalVisible(true);
     } catch (error: unknown) {
       const errorCode =
         typeof error === 'object' && error !== null && 'code' in error
@@ -324,11 +319,110 @@ export default function SignupScreen() {
           Build your skills. Discover opportunities. Shape your future.
         </Text>
       </Animated.View>
+
+      <Modal
+        visible={verificationModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setVerificationModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalIconCircle}>
+              <Text style={styles.modalIcon}>✉️</Text>
+            </View>
+            <Text style={styles.modalTitle}>Check your email!</Text>
+            <Text style={styles.modalMessage}>
+              We have sent an account verification link to:
+            </Text>
+            <Text style={styles.modalEmail}>{verificationEmail}</Text>
+            <Text style={styles.modalHint}>
+              Open the email and click the verification link to activate your account. If you do not see it, check your spam or junk folder.
+            </Text>
+            <TouchableOpacity
+              style={styles.modalButton}
+              onPress={() => {
+                setVerificationModalVisible(false);
+                router.replace('/login');
+              }}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.modalButtonText}>Continue to Login</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.58)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 420,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
+    padding: 28,
+    alignItems: 'center',
+    elevation: 12,
+  },
+  modalIconCircle: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: '#DBEAFE',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  modalIcon: { fontSize: 32 },
+  modalTitle: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#172554',
+    textAlign: 'center',
+    marginBottom: 12,
+  },
+  modalMessage: {
+    color: '#64748B',
+    fontSize: 14,
+    textAlign: 'center',
+    lineHeight: 21,
+  },
+  modalEmail: {
+    color: '#2563EB',
+    fontWeight: 'bold',
+    fontSize: 15,
+    textAlign: 'center',
+    marginTop: 7,
+    marginBottom: 12,
+  },
+  modalHint: {
+    color: '#64748B',
+    fontSize: 13,
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: 22,
+  },
+  modalButton: {
+    width: '100%',
+    backgroundColor: '#2563EB',
+    paddingVertical: 15,
+    borderRadius: 13,
+    alignItems: 'center',
+  },
+  modalButtonText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: 'bold',
+  },
   container: {
     flexGrow: 1,
     backgroundColor: '#EEF4FF',
