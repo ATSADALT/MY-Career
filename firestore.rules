@@ -1,19 +1,25 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Permit a new account to create its own basic profile before email verification.
     match /users/{userId} {
       allow create: if request.auth != null && request.auth.uid == userId;
       allow read, update, delete: if request.auth != null
         && request.auth.uid == userId
         && request.auth.token.email_verified == true;
 
-      // All nested personal data, including study tasks, requires a verified owner.
+      // Existing per-user app data and study planner behavior is preserved.
       match /{document=**} {
         allow read, create, update, delete: if request.auth != null
           && request.auth.uid == userId
           && request.auth.token.email_verified == true;
       }
     }
+
+    // These collections are accessible only through trusted Cloud Functions.
+    match /assessmentAttempts/{attemptId} { allow read, write: if false; }
+    match /assessmentResults/{resultId} { allow read, write: if false; }
+    match /projectSubmissions/{submissionId} { allow read, write: if false; }
+    match /certificates/{certificateId} { allow read, write: if false; }
+    match /{document=**} { allow read, write: if false; }
   }
 }
