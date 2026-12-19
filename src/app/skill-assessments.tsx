@@ -32,6 +32,7 @@ const submitProject = httpsCallable<
 export default function SkillAssessmentsScreen() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
+  const [startingAssessmentId, setStartingAssessmentId] = useState<string | null>(null);
   const [projectLoading, setProjectLoading] = useState(false);
   const [active, setActive] = useState<ActiveAttempt | null>(null);
   const [answers, setAnswers] = useState<Record<string, number>>({});
@@ -42,7 +43,7 @@ export default function SkillAssessmentsScreen() {
   const [repositoryUrl, setRepositoryUrl] = useState('');
 
   const begin = async (assessmentId: string) => {
-    setLoading(true);
+    setStartingAssessmentId(assessmentId);
     setResult(null);
     try {
       const response = await startAssessment({ assessmentId });
@@ -51,7 +52,7 @@ export default function SkillAssessmentsScreen() {
     } catch (error: any) {
       Alert.alert('Unable to start assessment', error?.message || 'Please try again.');
     } finally {
-      setLoading(false);
+      setStartingAssessmentId(null);
     }
   };
 
@@ -163,8 +164,8 @@ export default function SkillAssessmentsScreen() {
                   <Text style={styles.meta}>{item.durationMinutes} minutes</Text>
                   <Text style={styles.meta}>Pass {item.passMark}%</Text>
                 </View>
-                <TouchableOpacity style={styles.primaryButton} onPress={() => begin(item.id)} disabled={loading}>
-                  {loading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.primaryText}>Start assessment →</Text>}
+                <TouchableOpacity style={styles.primaryButton} onPress={() => begin(item.id)} disabled={startingAssessmentId !== null || loading}>
+                  {startingAssessmentId === item.id ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.primaryText}>Start assessment →</Text>}
                 </TouchableOpacity>
                 <View style={styles.projectBox}>
                   <Text style={styles.projectTitle}>💻 Practical project: {item.projectTitle}</Text>
