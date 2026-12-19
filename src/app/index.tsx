@@ -45,6 +45,13 @@ const features = [
     accent: featureThemes.skills.primary,
   },
   {
+    icon: '🎓',
+    title: 'Skill Assessments',
+    description: 'Test your skills and earn certificates',
+    color: featureThemes.skills.soft,
+    accent: featureThemes.skills.primary,
+  },
+  {
     icon: '🎤',
     title: 'Interview Prep',
     description: 'Practice for interviews',
