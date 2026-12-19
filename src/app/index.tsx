@@ -161,7 +161,7 @@ export default function HomeScreen() {
       router.push('/skill-development');
     } else if (title === 'Career Opportunities') {
       router.push('/career-opportunities' as never);
-    } else if (title === 'Interview Prep') {
+    } else if (title === 'Skill Assessments') {\n      router.push('/skill-assessments' as never);\n    } else if (title === 'Interview Prep') {
       router.push('/interview-prep');
     } else if (title === 'Placement Preparation') {
       router.push('/placement-preparation' as never);
