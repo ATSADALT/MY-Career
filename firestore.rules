@@ -1,19 +1,31 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Permit a new account to create its own basic profile before email verification.
     match /users/{userId} {
       allow create: if request.auth != null && request.auth.uid == userId;
       allow read, update, delete: if request.auth != null
         && request.auth.uid == userId
         && request.auth.token.email_verified == true;
 
-      // All nested personal data, including study tasks, requires a verified owner.
+      match /certificates/{certificateId} {
+        allow read: if request.auth != null
+          && request.auth.uid == userId
+          && request.auth.token.email_verified == true;
+        allow write: if false;
+      }
+
       match /{document=**} {
         allow read, create, update, delete: if request.auth != null
           && request.auth.uid == userId
-          && request.auth.token.email_verified == true;
+          && request.auth.token.email_verified == true
+          && !document.matches('certificates/{certificateId}');
       }
     }
+
+    match /assessmentAttempts/{attemptId} { allow read, write: if false; }
+    match /assessmentResults/{resultId} { allow read, write: if false; }
+    match /projectSubmissions/{submissionId} { allow read, write: if false; }
+    match /certificates/{certificateId} { allow read, write: if false; }
+    match /{document=**} { allow read, write: if false; }
   }
 }
