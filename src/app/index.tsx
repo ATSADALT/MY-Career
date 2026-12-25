@@ -17,6 +17,13 @@ import { featureThemes } from '../lib/featureThemes';
 
 const features = [
   {
+    icon: '📝',
+    title: 'AI Exam Preparation',
+    description: 'Upload papers, patterns and textbook topics',
+    color: featureThemes.studyPlanner.soft,
+    accent: featureThemes.studyPlanner.primary,
+  },
+  {
     icon: '🤖',
     title: 'AI Career Guide',
     description: 'Discover your career path',
