@@ -1,0 +1,207 @@
+import * as DocumentPicker from 'expo-document-picker';
+import { router } from 'expo-router';
+import { getIdTokenResult } from 'firebase/auth';
+import { addDoc, collection, getDocs, serverTimestamp } from 'firebase/firestore';
+import { getDownloadURL, getStorage, ref, uploadBytes } from 'firebase/storage';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  ActivityIndicator, Alert, ScrollView, StyleSheet, Text,
+  TextInput, TouchableOpacity, View,
+} from 'react-native';
+import { auth, db } from '../lib/firebase';
+
+type ResourceType = 'Previous-year paper' | 'Exam pattern' | 'Textbook / topics';
+type Resource = {
+  id: string; title: string; fileName: string; branch: string;
+  semester: string; subject: string; type: ResourceType;
+  scope: 'shared' | 'personal'; year?: string; downloadURL: string;
+  ownerUid?: string;
+};
+
+const BRANCHES = [
+  'Civil Engineering', 'Computer Science (CSE)', 'Information Technology (IT)',
+  'Electronics & Communication (ECE)', 'Electrical & Electronics (EEE)',
+  'Mechanical Engineering', 'AI & Machine Learning', 'AI & Data Science',
+  'Chemical Engineering', 'Other',
+];
+const SEMESTERS = ['1-1','1-2','2-1','2-2','3-1','3-2','4-1','4-2'];
+const TYPES: ResourceType[] = ['Previous-year paper','Exam pattern','Textbook / topics'];
+
+export default function ExamPreparationScreen() {
+  const [branch, setBranch] = useState(BRANCHES[0]);
+  const [semester, setSemester] = useState('1-1');
+  const [subject, setSubject] = useState('');
+  const [title, setTitle] = useState('');
+  const [year, setYear] = useState('');
+  const [type, setType] = useState<ResourceType>(TYPES[0]);
+  const [scope, setScope] = useState<'personal'|'shared'>('personal');
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [resources, setResources] = useState<Resource[]>([]);
+  const [filter, setFilter] = useState<'All'|ResourceType>('All');
+
+  const loadResources = useCallback(async () => {
+    const user = auth.currentUser;
+    if (!user || !user.emailVerified) { setResources([]); setLoading(false); return; }
+    try {
+      const [sharedSnap, personalSnap] = await Promise.all([
+        getDocs(collection(db, 'examResources')),
+        getDocs(collection(db, 'users', user.uid, 'examResources')),
+      ]);
+      const shared = sharedSnap.docs.map(d => ({ id: d.id, ...d.data(), scope: 'shared' as const } as Resource));
+      const personal = personalSnap.docs.map(d => ({ id: d.id, ...d.data(), scope: 'personal' as const } as Resource));
+      setResources([...personal, ...shared].filter(item => item.branch === branch || item.branch === 'All branches'));
+    } catch (error) {
+      console.error('Exam resource loading failed:', error);
+      Alert.alert('Unable to load', 'Please check your connection and try again.');
+    } finally { setLoading(false); }
+  }, [branch]);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const user = auth.currentUser;
+        if (user) {
+          const token = await getIdTokenResult(user, true);
+          if (active) setIsAdmin(token.claims.admin === true);
+        }
+      } catch (error) { console.warn('Could not read account role:', error); }
+      if (active) await loadResources();
+    })();
+    return () => { active = false; };
+  }, [loadResources]);
+
+  const choosePdf = async () => {
+    const user = auth.currentUser;
+    if (!user || !user.emailVerified) {
+      Alert.alert('Sign in required', 'Please sign in with a verified email.');
+      return;
+    }
+    if (!subject.trim() || !title.trim()) {
+      Alert.alert('Missing details', 'Enter the subject and document title first.');
+      return;
+    }
+    if (scope === 'shared' && !isAdmin) {
+      Alert.alert('Admin access required', 'Only an administrator can publish shared resources.');
+      return;
+    }
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: 'application/pdf', copyToCacheDirectory: true, multiple: false,
+      });
+      if (result.canceled || !result.assets?.[0]) return;
+      const file = result.assets[0];
+      if (file.size && file.size > 20 * 1024 * 1024) {
+        Alert.alert('File too large', 'Please choose a PDF smaller than 20 MB.');
+        return;
+      }
+      setUploading(true);
+      const storage = getStorage();
+      const resourceId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100);
+      const storagePath = scope === 'shared'
+        ? `exam-prep/shared/${branch}/${semester}/${resourceId}-${safeName}`
+        : `exam-prep/personal/${user.uid}/${resourceId}-${safeName}`;
+      const response = await fetch(file.uri);
+      const blob = await response.blob();
+      const fileRef = ref(storage, storagePath);
+      await uploadBytes(fileRef, blob, { contentType: 'application/pdf' });
+      const downloadURL = await getDownloadURL(fileRef);
+      const data = {
+        title: title.trim(), fileName: file.name, branch, semester,
+        subject: subject.trim(), type, scope, year: year.trim() || null,
+        downloadURL, storagePath, ownerUid: user.uid,
+        createdAt: serverTimestamp(),
+      };
+      if (scope === 'shared') await addDoc(collection(db, 'examResources'), data);
+      else await addDoc(collection(db, 'users', user.uid, 'examResources'), data);
+      setTitle(''); setYear('');
+      Alert.alert('Uploaded', scope === 'shared' ? 'Your resource is now in the shared library.' : 'Your personal resource has been saved.');
+      await loadResources();
+    } catch (error: any) {
+      console.error('PDF upload failed:', error);
+      Alert.alert('Upload failed', error?.message || 'Check Firebase Storage setup and try again.');
+    } finally { setUploading(false); }
+  };
+
+  const visible = resources.filter(item => filter === 'All' || item.type === filter);
+
+  return (
+    <ScrollView style={styles.screen} contentContainerStyle={styles.container}>
+      <TouchableOpacity style={styles.back} onPress={() => router.canGoBack() ? router.back() : router.replace('/')}>
+        <Text style={styles.backText}>← Back</Text>
+      </TouchableOpacity>
+      <Text style={styles.brand}>MY CAREER • LEARNING</Text>
+      <Text style={styles.heading}>AI Exam Preparation Hub</Text>
+      <Text style={styles.subheading}>Organise previous papers, exam patterns and textbook material in one place.</Text>
+
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>1. Choose your subject</Text>
+        <Text style={styles.label}>Engineering branch</Text>
+        <View style={styles.chips}>{BRANCHES.map(item => <TouchableOpacity key={item} onPress={() => setBranch(item)} style={[styles.chip, branch === item && styles.chipActive]}><Text style={[styles.chipText, branch === item && styles.chipTextActive]}>{item}</Text></TouchableOpacity>)}</View>
+        <Text style={styles.label}>Semester</Text>
+        <View style={styles.chips}>{SEMESTERS.map(item => <TouchableOpacity key={item} onPress={() => setSemester(item)} style={[styles.chip, semester === item && styles.chipActive]}><Text style={[styles.chipText, semester === item && styles.chipTextActive]}>{item}</Text></TouchableOpacity>)}</View>
+        <Text style={styles.label}>Subject name</Text>
+        <TextInput value={subject} onChangeText={setSubject} placeholder="e.g. Strength of Materials" style={styles.input}/>
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>2. Upload study material (PDF)</Text>
+        <Text style={styles.label}>Document type</Text>
+        <View style={styles.chips}>{TYPES.map(item => <TouchableOpacity key={item} onPress={() => setType(item)} style={[styles.chip, type === item && styles.chipActive]}><Text style={[styles.chipText, type === item && styles.chipTextActive]}>{item}</Text></TouchableOpacity>)}</View>
+        <Text style={styles.label}>Document title</Text>
+        <TextInput value={title} onChangeText={setTitle} placeholder="e.g. JNTUK R23 Question Paper" style={styles.input}/>
+        {type === 'Previous-year paper' ? <><Text style={styles.label}>Exam year (optional)</Text><TextInput value={year} onChangeText={setYear} placeholder="e.g. 2025" keyboardType="numeric" style={styles.input}/></> : null}
+        <Text style={styles.label}>Who can access it?</Text>
+        <View style={styles.chips}>
+          <TouchableOpacity onPress={() => setScope('personal')} style={[styles.chip, scope === 'personal' && styles.chipActive]}><Text style={[styles.chipText, scope === 'personal' && styles.chipTextActive]}>Only me</Text></TouchableOpacity>
+          {isAdmin ? <TouchableOpacity onPress={() => setScope('shared')} style={[styles.chip, scope === 'shared' && styles.chipActive]}><Text style={[styles.chipText, scope === 'shared' && styles.chipTextActive]}>Share with students</Text></TouchableOpacity> : null}
+        </View>
+        {!isAdmin ? <Text style={styles.hint}>Shared library uploads are published by MY CAREER administrators. You can upload your own PDFs here.</Text> : null}
+        <TouchableOpacity disabled={uploading} style={[styles.primaryButton, uploading && styles.disabled]} onPress={choosePdf}>
+          {uploading ? <ActivityIndicator color="#FFFFFF"/> : <Text style={styles.primaryText}>＋ Choose PDF and Upload</Text>}
+        </TouchableOpacity>
+        <Text style={styles.hint}>PDF only • Maximum 20 MB per file</Text>
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>3. Study material library</Text>
+        <View style={styles.chips}>{(['All', ...TYPES] as const).map(item => <TouchableOpacity key={item} onPress={() => setFilter(item)} style={[styles.chip, filter === item && styles.chipActive]}><Text style={[styles.chipText, filter === item && styles.chipTextActive]}>{item}</Text></TouchableOpacity>)}</View>
+        {loading ? <ActivityIndicator style={{margin:20}}/> : visible.length === 0 ? <Text style={styles.empty}>No documents yet for this branch. Upload your own PDF or check again when an administrator adds shared resources.</Text> : visible.map(item => (
+          <View key={item.id} style={styles.resource}>
+            <Text style={styles.resourceType}>{item.type} • {item.scope === 'shared' ? 'SHARED' : 'PERSONAL'}</Text>
+            <Text style={styles.resourceTitle}>{item.title}</Text>
+            <Text style={styles.resourceMeta}>{item.subject} · Semester {item.semester}{item.year ? ` · ${item.year}` : ''}</Text>
+            <TouchableOpacity onPress={() => { const url = item.downloadURL; if (url) import('react-native').then(({ Linking }) => Linking.openURL(url)); }}><Text style={styles.openLink}>Open PDF ↗</Text></TouchableOpacity>
+          </View>
+        ))}
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>4. AI study tools</Text>
+        <Text style={styles.hint}>Next stage: extract text from uploaded PDFs, find repeated questions, explain textbook topics in simple language, create unit-wise notes and generate model papers using the uploaded exam pattern. AI generation will be connected after the AI provider and secure API key are configured.</Text>
+      </View>
+      <Text style={styles.footer}>MY CAREER • Learn. Grow. Succeed.</Text>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen:{flex:1,backgroundColor:'#F5F7FB'}, container:{padding:18,paddingBottom:40},
+  back:{alignSelf:'flex-start',backgroundColor:'#E2E8F0',paddingVertical:10,paddingHorizontal:15,borderRadius:11,marginBottom:18},
+  backText:{color:'#1E293B',fontWeight:'700'}, brand:{textAlign:'center',color:'#4F46E5',fontWeight:'900',letterSpacing:1},
+  heading:{fontSize:26,fontWeight:'900',color:'#172554',textAlign:'center',marginTop:10},
+  subheading:{fontSize:13,color:'#64748B',textAlign:'center',lineHeight:20,marginTop:8,marginBottom:18},
+  card:{backgroundColor:'#FFFFFF',borderRadius:16,padding:17,marginBottom:15,borderWidth:1,borderColor:'#E2E8F0'},
+  cardTitle:{fontSize:17,fontWeight:'800',color:'#172554',marginBottom:12},label:{fontSize:13,fontWeight:'700',color:'#334155',marginTop:12,marginBottom:7},
+  chips:{flexDirection:'row',flexWrap:'wrap',gap:7},chip:{borderWidth:1,borderColor:'#CBD5E1',borderRadius:20,paddingVertical:8,paddingHorizontal:11,backgroundColor:'#FFFFFF'},
+  chipActive:{backgroundColor:'#E0E7FF',borderColor:'#4F46E5'},chipText:{fontSize:12,color:'#475569'},chipTextActive:{color:'#3730A3',fontWeight:'800'},
+  input:{borderWidth:1,borderColor:'#CBD5E1',borderRadius:10,padding:12,color:'#0F172A',backgroundColor:'#FFFFFF',marginTop:3},
+  primaryButton:{backgroundColor:'#4F46E5',padding:14,borderRadius:11,alignItems:'center',marginTop:17},primaryText:{color:'#FFFFFF',fontWeight:'800'},
+  disabled:{opacity:0.6},hint:{fontSize:12,color:'#64748B',lineHeight:18,marginTop:9},empty:{color:'#64748B',fontSize:13,lineHeight:20,paddingVertical:14},
+  resource:{borderTopWidth:1,borderTopColor:'#E2E8F0',paddingVertical:13},resourceType:{fontSize:10,color:'#4F46E5',fontWeight:'900',textTransform:'uppercase'},
+  resourceTitle:{fontSize:15,fontWeight:'800',color:'#172554',marginTop:5},resourceMeta:{fontSize:12,color:'#64748B',marginTop:4},openLink:{fontSize:13,color:'#4338CA',fontWeight:'800',marginTop:8},
+  footer:{textAlign:'center',color:'#94A3B8',fontSize:11,marginTop:10},
+});
