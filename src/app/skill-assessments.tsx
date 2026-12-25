@@ -1,12 +1,12 @@
-import { useState } from 'react';
 import { useRouter } from 'expo-router';
 import { httpsCallable } from 'firebase/functions';
+import { useState } from 'react';
 import {
   ActivityIndicator, Alert, SafeAreaView, ScrollView, StyleSheet,
   Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
-import { functions } from '../lib/firebase';
 import { assessmentCatalog } from '../lib/assessmentCatalog';
+import { functions } from '../lib/firebase';
 
 type Question = { id: string; prompt: string; options: string[] };
 type ActiveAttempt = {
@@ -148,8 +148,14 @@ export default function SkillAssessmentsScreen() {
                 })}
               </View>
             ))}
-            <TouchableOpacity style={styles.primaryButton} onPress={finish} disabled={loading}>
-              {loading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.primaryText}>Submit assessment</Text>}
+            <TouchableOpacity
+              style={styles.primaryButton}
+              onPress={finish}
+              disabled={loading}
+            >
+              {loading
+                ? <ActivityIndicator color="#FFFFFF" />
+                : <Text style={styles.primaryText}>Submit MCQ Examination</Text>}
             </TouchableOpacity>
           </View>
         ) : (
@@ -164,9 +170,33 @@ export default function SkillAssessmentsScreen() {
                   <Text style={styles.meta}>{item.durationMinutes} minutes</Text>
                   <Text style={styles.meta}>Pass {item.passMark}%</Text>
                 </View>
-                <TouchableOpacity style={styles.primaryButton} onPress={() => begin(item.id)} disabled={startingAssessmentId !== null || loading}>
-                  {startingAssessmentId === item.id ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.primaryText}>Start assessment →</Text>}
-                </TouchableOpacity>
+                <View style={{ gap: 10 }}>
+                  <TouchableOpacity
+                    style={styles.primaryButton}
+                    onPress={() => begin(item.id)}
+                    disabled={startingAssessmentId !== null || loading}
+                  >
+                    {startingAssessmentId === item.id
+                      ? <ActivityIndicator color="#FFFFFF" />
+                      : <Text style={styles.primaryText}>📝 MCQ Examination →</Text>}
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.secondaryButton}
+                    onPress={() =>
+                      router.push({
+                        pathname: '/coding-lab',
+                        params: {
+                          courseId: item.id,
+                          projectTitle: item.projectTitle,
+                          projectDescription: item.projectDescription,
+                        },
+                      } as never)
+                    }
+                  >
+                    <Text style={styles.secondaryText}>💻 Major Project Examination →</Text>
+                  </TouchableOpacity>
+                </View>
                 <View style={styles.projectBox}>
                   <Text style={styles.projectTitle}>💻 Practical project: {item.projectTitle}</Text>
                   <Text style={styles.description}>{item.projectDescription}</Text>
