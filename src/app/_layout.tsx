@@ -98,6 +98,7 @@ export default function RootLayout() {
           <Stack.Screen name="skill-assessments" />
           <Stack.Screen name="coding-lab" />
           <Stack.Screen name="learning-resources" />
+          <Stack.Screen name="exam-preparation" />
           <Stack.Screen name="interview-prep" />
           <Stack.Screen name="my-progress" />
 
