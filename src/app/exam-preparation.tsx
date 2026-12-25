@@ -1,6 +1,6 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { router } from 'expo-router';
-import { getIdTokenResult } from 'firebase/auth';
+import { getIdToken, getIdTokenResult } from 'firebase/auth';
 import { addDoc, collection, doc, getDoc, getDocs, serverTimestamp } from 'firebase/firestore';
 import { getDownloadURL, getStorage, ref, uploadBytes } from 'firebase/storage';
 import { useCallback, useEffect, useState } from 'react';
@@ -40,6 +40,10 @@ export default function ExamPreparationScreen() {
   const [loading, setLoading] = useState(true);
   const [resources, setResources] = useState<Resource[]>([]);
   const [filter, setFilter] = useState<'All'|ResourceType>('All');
+  const [selectedResourceId, setSelectedResourceId] = useState('');
+  const [aiAction, setAiAction] = useState<'analyze-paper'|'simplify-topics'|'important-questions'|'model-paper'>('analyze-paper');
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiResult, setAiResult] = useState('');
 
   const loadResources = useCallback(async () => {
     const user = auth.currentUser;
@@ -129,6 +133,47 @@ export default function ExamPreparationScreen() {
     } finally { setUploading(false); }
   };
 
+  const runAiStudyTool = async () => {
+    const user = auth.currentUser;
+    const selected = resources.find(item => item.id === selectedResourceId);
+    if (!user || !user.emailVerified) {
+      Alert.alert('Sign in required', 'Please sign in with a verified email.');
+      return;
+    }
+    if (!selected) {
+      Alert.alert('Choose a PDF', 'Select a document from your study material library first.');
+      return;
+    }
+    if (!subject.trim()) {
+      Alert.alert('Subject required', 'Enter the subject name in section 1 first.');
+      return;
+    }
+    try {
+      setAiBusy(true);
+      setAiResult('');
+      const token = await getIdToken(user);
+      const response = await fetch('/.netlify/functions/analyze-exam', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify({
+          resourceId: selected.id,
+          scope: selected.scope,
+          action: aiAction,
+          branch,
+          semester: selected.semester,
+          subject: selected.subject || subject.trim(),
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'AI analysis failed.');
+      setAiResult(data.result || 'No result was returned.');
+    } catch (error: any) {
+      Alert.alert('AI study tool', error?.message || 'Could not analyze this document. Check your connection and Netlify configuration.');
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
   const visible = resources.filter(item => filter === 'All' || item.type === filter);
 
   return (
@@ -173,7 +218,7 @@ export default function ExamPreparationScreen() {
         <Text style={styles.cardTitle}>3. Study material library</Text>
         <View style={styles.chips}>{(['All', ...TYPES] as const).map(item => <TouchableOpacity key={item} onPress={() => setFilter(item)} style={[styles.chip, filter === item && styles.chipActive]}><Text style={[styles.chipText, filter === item && styles.chipTextActive]}>{item}</Text></TouchableOpacity>)}</View>
         {loading ? <ActivityIndicator style={{margin:20}}/> : visible.length === 0 ? <Text style={styles.empty}>No documents yet for this branch. Upload your own PDF or check again when an administrator adds shared resources.</Text> : visible.map(item => (
-          <View key={item.id} style={styles.resource}>
+          <TouchableOpacity key={item.id} onPress={() => setSelectedResourceId(item.id)} style={[styles.resource, selectedResourceId === item.id && styles.resourceSelected]}>
             <Text style={styles.resourceType}>{item.type} • {item.scope === 'shared' ? 'SHARED' : 'PERSONAL'}</Text>
             <Text style={styles.resourceTitle}>{item.title}</Text>
             <Text style={styles.resourceMeta}>{item.subject} · Semester {item.semester}{item.year ? ` · ${item.year}` : ''}</Text>
@@ -184,7 +229,25 @@ export default function ExamPreparationScreen() {
 
       <View style={styles.card}>
         <Text style={styles.cardTitle}>4. AI study tools</Text>
-        <Text style={styles.hint}>Next stage: extract text from uploaded PDFs, find repeated questions, explain textbook topics in simple language, create unit-wise notes and generate model papers using the uploaded exam pattern. AI generation will be connected after the AI provider and secure API key are configured.</Text>
+        <Text style={styles.hint}>Select a PDF in the library above, then choose what you want the AI to do. AI-generated practice questions are not guaranteed exam predictions.</Text>
+        <View style={styles.chips}>
+          {([
+            ['analyze-paper', 'Analyze paper'],
+            ['simplify-topics', 'Simple explanations'],
+            ['important-questions', 'Important questions'],
+            ['model-paper', 'Create model paper'],
+          ] as const).map(([value, label]) => (
+            <TouchableOpacity key={value} onPress={() => setAiAction(value)} style={[styles.chip, aiAction === value && styles.chipActive]}>
+              <Text style={[styles.chipText, aiAction === value && styles.chipTextActive]}>{label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+        <Text style={styles.hint}>{selectedResourceId ? 'A PDF is selected from your library.' : 'No PDF selected yet. Tap a document in section 3 first.'}</Text>
+        <TouchableOpacity disabled={aiBusy || !selectedResourceId} style={[styles.primaryButton, (aiBusy || !selectedResourceId) && styles.disabled]} onPress={runAiStudyTool}>
+          {aiBusy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.primaryText}>✨ Generate study material</Text>}
+        </TouchableOpacity>
+        {aiResult ? <View style={styles.aiResult}><Text selectable style={styles.aiResultText}>{aiResult}</Text></View> : null}
+        <Text style={styles.hint}>Daily limit: 5 analyses per student. AI processing requires GEMINI_API_KEY and Firebase service credentials in Netlify environment variables.</Text>
       </View>
       <Text style={styles.footer}>MY CAREER • Learn. Grow. Succeed.</Text>
     </ScrollView>
@@ -204,7 +267,8 @@ const styles = StyleSheet.create({
   input:{borderWidth:1,borderColor:'#CBD5E1',borderRadius:10,padding:12,color:'#0F172A',backgroundColor:'#FFFFFF',marginTop:3},
   primaryButton:{backgroundColor:'#4F46E5',padding:14,borderRadius:11,alignItems:'center',marginTop:17},primaryText:{color:'#FFFFFF',fontWeight:'800'},
   disabled:{opacity:0.6},hint:{fontSize:12,color:'#64748B',lineHeight:18,marginTop:9},empty:{color:'#64748B',fontSize:13,lineHeight:20,paddingVertical:14},
-  resource:{borderTopWidth:1,borderTopColor:'#E2E8F0',paddingVertical:13},resourceType:{fontSize:10,color:'#4F46E5',fontWeight:'900',textTransform:'uppercase'},
+  resource:{borderTopWidth:1,borderTopColor:'#E2E8F0',paddingVertical:13}, resourceSelected:{backgroundColor:'#EEF2FF',paddingHorizontal:10,borderRadius:10},
+  aiResult:{marginTop:14,padding:13,borderRadius:10,backgroundColor:'#F8FAFC',borderWidth:1,borderColor:'#CBD5E1'}, aiResultText:{color:'#1E293B',fontSize:13,lineHeight:21},resourceType:{fontSize:10,color:'#4F46E5',fontWeight:'900',textTransform:'uppercase'},
   resourceTitle:{fontSize:15,fontWeight:'800',color:'#172554',marginTop:5},resourceMeta:{fontSize:12,color:'#64748B',marginTop:4},openLink:{fontSize:13,color:'#4338CA',fontWeight:'800',marginTop:8},
   footer:{textAlign:'center',color:'#94A3B8',fontSize:11,marginTop:10},
 });
