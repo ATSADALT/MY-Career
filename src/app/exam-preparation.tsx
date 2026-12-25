@@ -1,7 +1,7 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { router } from 'expo-router';
 import { getIdTokenResult } from 'firebase/auth';
-import { addDoc, collection, getDocs, serverTimestamp } from 'firebase/firestore';
+import { addDoc, collection, doc, getDoc, getDocs, serverTimestamp } from 'firebase/firestore';
 import { getDownloadURL, getStorage, ref, uploadBytes } from 'firebase/storage';
 import { useCallback, useEffect, useState } from 'react';
 import {
@@ -64,6 +64,9 @@ export default function ExamPreparationScreen() {
       try {
         const user = auth.currentUser;
         if (user) {
+          const profile = await getDoc(doc(db, 'users', user.uid));
+          const savedBranch = profile.exists() ? profile.data().branch : null;
+          if (active && typeof savedBranch === 'string' && BRANCHES.includes(savedBranch)) setBranch(savedBranch);
           const token = await getIdTokenResult(user, true);
           if (active) setIsAdmin(token.claims.admin === true);
         }
