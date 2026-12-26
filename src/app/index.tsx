@@ -18,8 +18,8 @@ import { featureThemes } from '../lib/featureThemes';
 const features = [
   {
     icon: '📝',
-    title: 'AI Exam Preparation',
-    description: 'Upload papers, patterns and textbook topics',
+    title: 'Technical Branches',
+    description: 'Explore Civil, Mechanical, EEE and ECE subjects',
     color: featureThemes.studyPlanner.soft,
     accent: featureThemes.studyPlanner.primary,
   },
@@ -174,7 +174,7 @@ export default function HomeScreen() {
   }, [router]);
 
   const handleFeaturePress = (title: string) => {
-    if (title === 'AI Career Guide') {
+    if (title === 'Technical Branches') {\n      router.push('/technical-branches' as never);\n    } else if (title === 'AI Career Guide') {
       router.push('/career-guide');
     } else if (title === 'Resume Builder') {
       router.push('/resume-builder');
