@@ -174,7 +174,9 @@ export default function HomeScreen() {
   }, [router]);
 
   const handleFeaturePress = (title: string) => {
-    if (title === 'Technical Branches') {\n      router.push('/technical-branches' as never);\n    } else if (title === 'AI Career Guide') {
+    if (title === 'Technical Branches') {
+      router.push('/technical-branches' as never);
+    } else if (title === 'AI Career Guide') {
       router.push('/career-guide');
     } else if (title === 'Resume Builder') {
       router.push('/resume-builder');
