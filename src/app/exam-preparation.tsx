@@ -1,5 +1,5 @@
 import * as DocumentPicker from 'expo-document-picker';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { getIdToken, getIdTokenResult } from 'firebase/auth';
 import { addDoc, collection, doc, getDoc, getDocs, serverTimestamp } from 'firebase/firestore';
 import { getDownloadURL, getStorage, ref, uploadBytes } from 'firebase/storage';
@@ -28,6 +28,7 @@ const SEMESTERS = ['1-1','1-2','2-1','2-2','3-1','3-2','4-1','4-2'];
 const TYPES: ResourceType[] = ['Previous-year paper','Exam pattern','Textbook / topics'];
 
 export default function ExamPreparationScreen() {
+  const params = useLocalSearchParams<{branch?:string;semester?:string;subject?:string;resourceType?:string}>();
   const [branch, setBranch] = useState(BRANCHES[0]);
   const [semester, setSemester] = useState('1-1');
   const [subject, setSubject] = useState('');
@@ -61,6 +62,16 @@ export default function ExamPreparationScreen() {
       Alert.alert('Unable to load', 'Please check your connection and try again.');
     } finally { setLoading(false); }
   }, [branch]);
+
+  useEffect(() => {
+    if (params.branch && BRANCHES.includes(params.branch)) setBranch(params.branch);
+    if (params.semester && SEMESTERS.includes(params.semester)) setSemester(params.semester);
+    if (params.subject) setSubject(params.subject);
+    if (params.resourceType === 'Textbook / topics' || params.resourceType === 'Previous-year paper') {
+      setType(params.resourceType);
+      setFilter(params.resourceType);
+    }
+  }, [params.branch, params.semester, params.subject, params.resourceType]);
 
   useEffect(() => {
     let active = true;
