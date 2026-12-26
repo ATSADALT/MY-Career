@@ -223,7 +223,7 @@ export default function ExamPreparationScreen() {
             <Text style={styles.resourceTitle}>{item.title}</Text>
             <Text style={styles.resourceMeta}>{item.subject} · Semester {item.semester}{item.year ? ` · ${item.year}` : ''}</Text>
             <TouchableOpacity onPress={() => { const url = item.downloadURL; if (url) import('react-native').then(({ Linking }) => Linking.openURL(url)); }}><Text style={styles.openLink}>Open PDF ↗</Text></TouchableOpacity>
-          </View>
+          </TouchableOpacity>
         ))}
       </View>
 
