@@ -1,21 +1,29 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function verifiedStudent() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function isAdmin() {
+      return verifiedStudent() && request.auth.token.admin == true;
+    }
+
     match /users/{userId} {
       allow create: if request.auth != null && request.auth.uid == userId;
-      allow read, update, delete: if request.auth != null
-        && request.auth.uid == userId
-        && request.auth.token.email_verified == true;
-
-      // Existing per-user app data and study planner behavior is preserved.
+      allow read, update, delete: if verifiedStudent() && request.auth.uid == userId;
+      match /examResources/{resourceId} {
+        allow read, create, update, delete: if verifiedStudent() && request.auth.uid == userId;
+      }
       match /{document=**} {
-        allow read, create, update, delete: if request.auth != null
-          && request.auth.uid == userId
-          && request.auth.token.email_verified == true;
+        allow read, create, update, delete: if verifiedStudent() && request.auth.uid == userId;
       }
     }
 
-    // These collections are accessible only through trusted Cloud Functions.
+    match /examResources/{resourceId} {
+      allow read: if verifiedStudent();
+      allow create, update, delete: if isAdmin();
+    }
+
     match /assessmentAttempts/{attemptId} { allow read, write: if false; }
     match /assessmentResults/{resultId} { allow read, write: if false; }
     match /projectSubmissions/{submissionId} { allow read, write: if false; }

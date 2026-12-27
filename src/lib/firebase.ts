@@ -12,6 +12,7 @@ import { getReactNativePersistence } from "firebase/auth";
 
 import { getFirestore } from "firebase/firestore";
 import { getFunctions } from "firebase/functions";
+import { getStorage } from "firebase/storage";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAjEeG_S_7jw2R8SoPKJ81uZ_A1WKjSq2Y",
@@ -38,6 +39,7 @@ try {
 
 const db = getFirestore(app);
 const functions = getFunctions(app);
+const storage = getStorage(app);
 
-export { app, auth, db, functions };
+export { app, auth, db, functions, storage };
 
