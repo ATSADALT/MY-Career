@@ -2,7 +2,17 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
-const DATA = [
+type Semester = '1-1' | '1-2' | '2-1' | '2-2' | '3-1' | '3-2' | '4-1' | '4-2';
+
+type Branch = {
+  id: string;
+  name: string;
+  icon: string;
+  color: string;
+  subjects: Record<Semester, string[]>;
+};
+
+const DATA: Branch[] = [
   {
     "id": "CIVIL",
     "name": "Civil Engineering",
@@ -241,12 +251,15 @@ const DATA = [
     }
   }
 ];
-const SEMESTERS = ['1-1','1-2','2-1','2-2','3-1','3-2','4-1','4-2'];
+
+const SEMESTERS: Semester[] = ['1-1','1-2','2-1','2-2','3-1','3-2','4-1','4-2'];
 
 export default function TechnicalBranchesScreen() {
   const router = useRouter();
-  const [branch, setBranch] = useState(DATA[0]);
-  const [semester, setSemester] = useState('1-1');
+  const [branch, setBranch] = useState<Branch>(DATA[0]);
+  const [semester, setSemester] = useState<Semester>('1-1');
+  const selectedSubjects: string[] = branch.subjects[semester] ?? [];
+
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.container}>
       <TouchableOpacity style={styles.back} onPress={() => router.canGoBack() ? router.back() : router.replace('/')}><Text style={styles.backText}>← Back</Text></TouchableOpacity>
@@ -263,7 +276,7 @@ export default function TechnicalBranchesScreen() {
         <Text style={styles.label}>Select semester</Text>
         <View style={styles.chips}>{SEMESTERS.map(s => <TouchableOpacity key={s} onPress={() => setSemester(s)} style={[styles.chip,semester===s&&styles.active]}><Text style={[styles.chipText,semester===s&&styles.activeText]}>{s}</Text></TouchableOpacity>)}</View>
         <Text style={styles.label}>Subjects • Semester {semester}</Text>
-        {(branch.subjects[semester] || []).map((subject,index) => <TouchableOpacity key={subject} style={styles.subject} onPress={() => router.push({pathname:'/technical-subject',params:{branch:branch.id,branchName:branch.name,semester,subject}})}>
+        {selectedSubjects.map((subject: string, index: number) => <TouchableOpacity key={subject} style={styles.subject} onPress={() => router.push({pathname:'/technical-subject',params:{branch:branch.id,branchName:branch.name,semester,subject}})}>
           <View style={styles.number}><Text style={styles.numberText}>{index+1}</Text></View><View style={{flex:1}}><Text style={styles.subjectName}>{subject}</Text><Text style={styles.subjectHint}>Textbook • Important topics • Previous papers</Text></View><Text style={styles.arrow}>›</Text>
         </TouchableOpacity>)}
         <Text style={styles.note}>Subject lists are an initial R23 reference and should be checked against your college's official course structure before relying on them for exam preparation.</Text>
@@ -283,3 +296,4 @@ const styles=StyleSheet.create({
  chips:{flexDirection:'row',flexWrap:'wrap',gap:7},chip:{borderWidth:1,borderColor:'#CBD5E1',borderRadius:20,paddingVertical:8,paddingHorizontal:13},active:{backgroundColor:'#E0E7FF',borderColor:'#4F46E5'},chipText:{fontSize:12,color:'#475569'},activeText:{color:'#3730A3',fontWeight:'900'},
  subject:{flexDirection:'row',alignItems:'center',paddingVertical:13,borderBottomWidth:1,borderBottomColor:'#E2E8F0',gap:11},number:{width:30,height:30,borderRadius:10,backgroundColor:'#EEF2FF',alignItems:'center',justifyContent:'center'},numberText:{color:'#4338CA',fontWeight:'900'},subjectName:{fontSize:14,fontWeight:'800',color:'#172554'},subjectHint:{fontSize:11,color:'#64748B',marginTop:4},arrow:{fontSize:25,color:'#64748B'},note:{fontSize:11,color:'#64748B',lineHeight:17,marginTop:13},footer:{textAlign:'center',color:'#94A3B8',fontSize:11,marginTop:20}
 });
+

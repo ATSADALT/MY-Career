@@ -1,3 +1,4 @@
+
 import { useRouter } from 'expo-router';
 import { onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
@@ -12,12 +13,12 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { auth, db } from '../lib/firebase';
 import { featureThemes } from '../lib/featureThemes';
+import { auth, db } from '../lib/firebase';
 
 const features = [
   {
-    icon: '📝',
+icon: '🏛️',
     title: 'Technical Branches',
     description: 'Explore Civil, Mechanical, EEE and ECE subjects',
     color: featureThemes.studyPlanner.soft,
@@ -52,7 +53,7 @@ const features = [
     accent: featureThemes.skills.primary,
   },
   {
-    icon: '🎓',
+    icon: '📝',
     title: 'Skill Assessments',
     description: 'Test your skills and earn certificates',
     color: featureThemes.skills.soft,
@@ -222,51 +223,26 @@ export default function HomeScreen() {
         contentContainerStyle={styles.scrollContent}
       >
         <View style={styles.header}>
-          <View>
-            <Text style={styles.logo}>MY CAREER 🚀</Text>
+          <Text style={styles.logo}>MY CAREER 🚀</Text>
 
-            <Text style={styles.greeting}>
-              Hello, {studentName}!
-            </Text>
+          <View style={styles.headerContent}>
+            <View style={styles.greetingBlock}>
+              <Text style={styles.greeting}>
+                Hello, {studentName}!
+              </Text>
 
-            <Text style={styles.subtitle}>
-              Build your future with confidence.
-            </Text>
+              <Text style={styles.subtitle}>
+                Build your future with confidence.
+              </Text>
+            </View>
+
+            <Pressable
+              style={styles.profile}
+              onPress={() => router.push('/profile')}
+            >
+              <Text style={styles.profileText}>👤</Text>
+            </Pressable>
           </View>
-
-          <Pressable
-            style={styles.profile}
-            onPress={() => router.push('/profile')}
-          >
-            <Text style={styles.profileText}>👤</Text>
-          </Pressable>
-        </View>
-
-        <View style={styles.banner}>
-          <Text style={styles.bannerTag}>
-            YOUR CAREER PARTNER
-          </Text>
-
-          <Text style={styles.bannerTitle}>
-            Your Future Starts Here!
-          </Text>
-
-          <Text style={styles.bannerDescription}>
-            Discover your potential, learn new skills
-            and prepare for your dream career.
-          </Text>
-
-          <Pressable
-            style={({ pressed }) => [
-              styles.bannerButton,
-              pressed && styles.pressed,
-            ]}
-            onPress={() => router.push('/career-guide')}
-          >
-            <Text style={styles.bannerButtonText}>
-              Explore Your Career →
-            </Text>
-          </Pressable>
         </View>
 
         <View style={styles.section}>
@@ -284,7 +260,10 @@ export default function HomeScreen() {
                 key={item.title}
                 style={({ pressed }) => [
                   styles.featureCard,
-                  { borderTopColor: item.accent, borderColor: item.accent },
+                  {
+                    borderTopColor: item.accent,
+                    borderColor: item.accent,
+                  },
                   pressed && styles.pressedCard,
                 ]}
                 onPress={() => handleFeaturePress(item.title)}
@@ -344,21 +323,28 @@ const styles = StyleSheet.create({
     paddingTop: 20,
     paddingHorizontal: 22,
     paddingBottom: 22,
+  },
+  logo: {
+    fontSize: 19,
+    fontWeight: '900',
+    color: '#4F46E5',
+    letterSpacing: 1.5,
+    textAlign: 'center',
+    marginBottom: 22,
+  },
+  headerContent: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  logo: {
-    fontSize: 15,
-    fontWeight: '900',
-    color: '#4F46E5',
-    letterSpacing: 1,
+  greetingBlock: {
+    flex: 1,
   },
   greeting: {
     fontSize: 27,
     fontWeight: 'bold',
     color: '#172554',
-    marginTop: 13,
+    marginTop: 0,
   },
   subtitle: {
     fontSize: 13,
@@ -375,43 +361,6 @@ const styles = StyleSheet.create({
   },
   profileText: {
     fontSize: 25,
-  },
-  banner: {
-    marginHorizontal: 20,
-    padding: 23,
-    borderRadius: 22,
-    backgroundColor: '#4338CA',
-  },
-  bannerTag: {
-    color: '#C7D2FE',
-    fontSize: 11,
-    fontWeight: 'bold',
-    letterSpacing: 1,
-  },
-  bannerTitle: {
-    color: '#FFFFFF',
-    fontSize: 25,
-    fontWeight: 'bold',
-    marginTop: 15,
-  },
-  bannerDescription: {
-    color: '#E0E7FF',
-    fontSize: 14,
-    lineHeight: 22,
-    marginTop: 10,
-  },
-  bannerButton: {
-    backgroundColor: '#FFFFFF',
-    paddingVertical: 13,
-    paddingHorizontal: 17,
-    borderRadius: 12,
-    alignSelf: 'flex-start',
-    marginTop: 20,
-  },
-  bannerButtonText: {
-    color: '#4338CA',
-    fontWeight: 'bold',
-    fontSize: 13,
   },
   section: {
     paddingHorizontal: 20,

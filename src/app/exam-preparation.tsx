@@ -28,13 +28,51 @@ const SEMESTERS = ['1-1','1-2','2-1','2-2','3-1','3-2','4-1','4-2'];
 const TYPES: ResourceType[] = ['Previous-year paper','Exam pattern','Textbook / topics'];
 
 export default function ExamPreparationScreen() {
-  const params = useLocalSearchParams<{branch?:string;semester?:string;subject?:string;resourceType?:string}>();
-  const [branch, setBranch] = useState(BRANCHES[0]);
-  const [semester, setSemester] = useState('1-1');
-  const [subject, setSubject] = useState('');
+  const params = useLocalSearchParams<{
+    branch?: string;
+    branchName?: string;
+    semester?: string;
+    subject?: string;
+    resourceType?: string;
+  }>();
+
+  const routeBranchCode = String(params.branch || '').toLowerCase();
+  const routeBranchName = String(params.branchName || '');
+  const routeSemester = String(params.semester || '');
+  const routeSubject = String(params.subject || '');
+  const routeResourceType = String(params.resourceType || '');
+
+  // Previous-question-paper pages opened from Technical Branches must keep
+  // the selected branch, semester and subject fixed.
+  const isPreviousPaperFlow = routeResourceType.toLowerCase().includes('previous');
+
+  const branchAliases: Record<string, string> = {
+    civil: 'Civil Engineering',
+    cse: 'Computer Science (CSE)',
+    it: 'Information Technology (IT)',
+    ece: 'Electronics & Communication (ECE)',
+    eee: 'Electrical & Electronics (EEE)',
+    mechanical: 'Mechanical Engineering',
+  };
+
+  const resolvedRouteBranch =
+    branchAliases[routeBranchCode] ||
+    BRANCHES.find(item => item === routeBranchName) ||
+    (routeBranchName.toLowerCase().includes('civil') ? 'Civil Engineering' : '') ||
+    (routeBranchName.toLowerCase().includes('computer') ? 'Computer Science (CSE)' : '') ||
+    (routeBranchName.toLowerCase().includes('information technology') ? 'Information Technology (IT)' : '') ||
+    (routeBranchName.toLowerCase().includes('electronics & communication') ? 'Electronics & Communication (ECE)' : '') ||
+    (routeBranchName.toLowerCase().includes('electrical') ? 'Electrical & Electronics (EEE)' : '') ||
+    (routeBranchName.toLowerCase().includes('mechanical') ? 'Mechanical Engineering' : '');
+
+  const [branch, setBranch] = useState(resolvedRouteBranch || BRANCHES[0]);
+  const [semester, setSemester] = useState(routeSemester || '1-1');
+  const [subject, setSubject] = useState(routeSubject);
   const [title, setTitle] = useState('');
   const [year, setYear] = useState('');
-  const [type, setType] = useState<ResourceType>(TYPES[0]);
+  const [type, setType] = useState<ResourceType>(
+    isPreviousPaperFlow ? 'Previous-year paper' : TYPES[0]
+  );
   const [scope, setScope] = useState<'personal'|'shared'>('personal');
   const [isAdmin, setIsAdmin] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -56,12 +94,19 @@ export default function ExamPreparationScreen() {
       ]);
       const shared = sharedSnap.docs.map(d => ({ id: d.id, ...d.data(), scope: 'shared' as const } as Resource));
       const personal = personalSnap.docs.map(d => ({ id: d.id, ...d.data(), scope: 'personal' as const } as Resource));
-      setResources([...personal, ...shared].filter(item => item.branch === branch || item.branch === 'All branches'));
+      setResources([...personal, ...shared].filter(item => {
+        const branchMatches = item.branch === branch || item.branch === 'All branches';
+        if (!branchMatches) return false;
+        if (!isPreviousPaperFlow) return true;
+        return item.semester === semester &&
+          item.subject?.trim().toLowerCase() === subject.trim().toLowerCase() &&
+          item.type === 'Previous-year paper';
+      }));
     } catch (error) {
       console.error('Exam resource loading failed:', error);
       Alert.alert('Unable to load', 'Please check your connection and try again.');
     } finally { setLoading(false); }
-  }, [branch]);
+  }, [branch, isPreviousPaperFlow, semester, subject]);
 
   useEffect(() => {
     if (params.branch && BRANCHES.includes(params.branch)) setBranch(params.branch);
@@ -81,7 +126,9 @@ export default function ExamPreparationScreen() {
         if (user) {
           const profile = await getDoc(doc(db, 'users', user.uid));
           const savedBranch = profile.exists() ? profile.data().branch : null;
-          if (active && typeof savedBranch === 'string' && BRANCHES.includes(savedBranch)) setBranch(savedBranch);
+          if (!resolvedRouteBranch && active && typeof savedBranch === 'string' && BRANCHES.includes(savedBranch)) {
+            setBranch(savedBranch);
+          }
           const token = await getIdTokenResult(user, true);
           if (active) setIsAdmin(token.claims.admin === true);
         }
@@ -89,7 +136,7 @@ export default function ExamPreparationScreen() {
       if (active) await loadResources();
     })();
     return () => { active = false; };
-  }, [loadResources]);
+  }, [loadResources, resolvedRouteBranch]);
 
   const choosePdf = async () => {
     const user = auth.currentUser;
@@ -99,6 +146,10 @@ export default function ExamPreparationScreen() {
     }
     if (!subject.trim() || !title.trim()) {
       Alert.alert('Missing details', 'Enter the subject and document title first.');
+      return;
+    }
+    if (isPreviousPaperFlow && (!routeBranchName || !routeSemester || !routeSubject)) {
+      Alert.alert('Missing subject details', 'Please open Previous Question Papers from a selected subject in Technical Branches.');
       return;
     }
     if (scope === 'shared' && !isAdmin) {
@@ -129,7 +180,7 @@ export default function ExamPreparationScreen() {
       const downloadURL = await getDownloadURL(fileRef);
       const data = {
         title: title.trim(), fileName: file.name, branch, semester,
-        subject: subject.trim(), type, scope, year: year.trim() || null,
+        subject: subject.trim(), type: isPreviousPaperFlow ? 'Previous-year paper' : type, scope, year: year.trim() || null,
         downloadURL, storagePath, ownerUid: user.uid,
         createdAt: serverTimestamp(),
       };
@@ -198,18 +249,36 @@ export default function ExamPreparationScreen() {
 
       <View style={styles.card}>
         <Text style={styles.cardTitle}>1. Choose your subject</Text>
-        <Text style={styles.label}>Engineering branch</Text>
-        <View style={styles.chips}>{BRANCHES.map(item => <TouchableOpacity key={item} onPress={() => setBranch(item)} style={[styles.chip, branch === item && styles.chipActive]}><Text style={[styles.chipText, branch === item && styles.chipTextActive]}>{item}</Text></TouchableOpacity>)}</View>
-        <Text style={styles.label}>Semester</Text>
-        <View style={styles.chips}>{SEMESTERS.map(item => <TouchableOpacity key={item} onPress={() => setSemester(item)} style={[styles.chip, semester === item && styles.chipActive]}><Text style={[styles.chipText, semester === item && styles.chipTextActive]}>{item}</Text></TouchableOpacity>)}</View>
-        <Text style={styles.label}>Subject name</Text>
-        <TextInput value={subject} onChangeText={setSubject} placeholder="e.g. Strength of Materials" style={styles.input}/>
+        {isPreviousPaperFlow ? (
+          <>
+            <Text style={styles.label}>Engineering branch</Text>
+            <Text style={styles.input}>{routeBranchName || branch}</Text>
+            <Text style={styles.label}>Semester</Text>
+            <Text style={styles.input}>Semester {semester}</Text>
+            <Text style={styles.label}>Selected subject</Text>
+            <Text style={styles.input}>{subject}</Text>
+            <Text style={styles.hint}>These details are fixed from the subject you selected in Technical Branches.</Text>
+          </>
+        ) : (
+          <>
+            <Text style={styles.label}>Engineering branch</Text>
+            <View style={styles.chips}>{BRANCHES.map(item => <TouchableOpacity key={item} onPress={() => setBranch(item)} style={[styles.chip, branch === item && styles.chipActive]}><Text style={[styles.chipText, branch === item && styles.chipTextActive]}>{item}</Text></TouchableOpacity>)}</View>
+            <Text style={styles.label}>Semester</Text>
+            <View style={styles.chips}>{SEMESTERS.map(item => <TouchableOpacity key={item} onPress={() => setSemester(item)} style={[styles.chip, semester === item && styles.chipActive]}><Text style={[styles.chipText, semester === item && styles.chipTextActive]}>{item}</Text></TouchableOpacity>)}</View>
+            <Text style={styles.label}>Subject name</Text>
+            <TextInput value={subject} onChangeText={setSubject} placeholder="e.g. Strength of Materials" style={styles.input}/>
+          </>
+        )}
       </View>
 
       <View style={styles.card}>
         <Text style={styles.cardTitle}>2. Upload study material (PDF)</Text>
         <Text style={styles.label}>Document type</Text>
-        <View style={styles.chips}>{TYPES.map(item => <TouchableOpacity key={item} onPress={() => setType(item)} style={[styles.chip, type === item && styles.chipActive]}><Text style={[styles.chipText, type === item && styles.chipTextActive]}>{item}</Text></TouchableOpacity>)}</View>
+        {isPreviousPaperFlow ? (
+          <Text style={styles.input}>Previous-year question paper</Text>
+        ) : (
+          <View style={styles.chips}>{TYPES.map(item => <TouchableOpacity key={item} onPress={() => setType(item)} style={[styles.chip, type === item && styles.chipActive]}><Text style={[styles.chipText, type === item && styles.chipTextActive]}>{item}</Text></TouchableOpacity>)}</View>
+        )}
         <Text style={styles.label}>Document title</Text>
         <TextInput value={title} onChangeText={setTitle} placeholder="e.g. JNTUK R23 Question Paper" style={styles.input}/>
         {type === 'Previous-year paper' ? <><Text style={styles.label}>Exam year (optional)</Text><TextInput value={year} onChangeText={setYear} placeholder="e.g. 2025" keyboardType="numeric" style={styles.input}/></> : null}
@@ -227,8 +296,16 @@ export default function ExamPreparationScreen() {
 
       <View style={styles.card}>
         <Text style={styles.cardTitle}>3. Study material library</Text>
-        <View style={styles.chips}>{(['All', ...TYPES] as const).map(item => <TouchableOpacity key={item} onPress={() => setFilter(item)} style={[styles.chip, filter === item && styles.chipActive]}><Text style={[styles.chipText, filter === item && styles.chipTextActive]}>{item}</Text></TouchableOpacity>)}</View>
-        {loading ? <ActivityIndicator style={{margin:20}}/> : visible.length === 0 ? <Text style={styles.empty}>No documents yet for this branch. Upload your own PDF or check again when an administrator adds shared resources.</Text> : visible.map(item => (
+        {!isPreviousPaperFlow ? (
+          <View style={styles.chips}>{(['All', ...TYPES] as const).map(item => <TouchableOpacity key={item} onPress={() => setFilter(item)} style={[styles.chip, filter === item && styles.chipActive]}><Text style={[styles.chipText, filter === item && styles.chipTextActive]}>{item}</Text></TouchableOpacity>)}</View>
+        ) : (
+          <Text style={styles.hint}>Showing previous-year papers for {subject} · Semester {semester}.</Text>
+        )}
+        {loading ? <ActivityIndicator style={{margin:20}}/> : visible.length === 0 ? (
+          <Text style={styles.empty}>{isPreviousPaperFlow
+            ? 'No previous-year papers are available for this subject and semester yet. You can upload a PDF or check again when an administrator adds one.'
+            : 'No documents yet for this branch. Upload your own PDF or check again when an administrator adds shared resources.'}</Text>
+        ) : visible.map(item => (
           <TouchableOpacity key={item.id} onPress={() => setSelectedResourceId(item.id)} style={[styles.resource, selectedResourceId === item.id && styles.resourceSelected]}>
             <Text style={styles.resourceType}>{item.type} • {item.scope === 'shared' ? 'SHARED' : 'PERSONAL'}</Text>
             <Text style={styles.resourceTitle}>{item.title}</Text>
