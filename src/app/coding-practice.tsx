@@ -1720,54 +1720,55 @@ export default function CodingPracticeScreen() {
       Alert.alert('Empty Code', 'Please write some code before running it.');
       return;
     }
+
     const languageId = compilerLanguageIds[selectedLanguage];
     if (!languageId) {
       Alert.alert('Study Mode', `${selectedLanguage} study material is available, but this language is not enabled in the current online compiler.`);
       return;
     }
+
     setIsRunning(true);
     setHasRunAttempt(false);
     setOutput('Submitting your code to the compiler...');
+
     try {
-      const submissionResponse = await fetch(
-        'https://ce.judge0.com/submissions?base64_encoded=false&wait=false',
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ source_code: code, language_id: languageId, stdin: customInput }),
-        }
-      );
-      if (!submissionResponse.ok) throw new Error(`Compiler submission failed (HTTP ${submissionResponse.status}).`);
-      const submission = await submissionResponse.json();
-      if (!submission.token) throw new Error('The compiler did not return a submission token.');
-      let result: any = null;
-      for (let attempt = 0; attempt < 30; attempt++) {
-        await new Promise((resolve) => setTimeout(resolve, 1000));
-        const resultResponse = await fetch(
-          `https://ce.judge0.com/submissions/${submission.token}?base64_encoded=false`
-        );
-        if (!resultResponse.ok) throw new Error(`Could not retrieve execution result (HTTP ${resultResponse.status}).`);
-        result = await resultResponse.json();
-        if (result.status && result.status.id > 2) break;
+      const response = await fetch('/api/run-code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          source_code: code,
+          language_id: languageId,
+          stdin: customInput,
+        }),
+      });
+
+      const result = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(result.error || result.message || `Compiler request failed (HTTP ${response.status}).`);
       }
-      if (!result || !result.status || result.status.id <= 2) {
-        setOutput('The compiler is taking longer than expected. Please try again.');
-        setHasRunAttempt(true);
-        return;
-      }
+
       const outputParts = [
-        `Status: ${result.status.description || 'Finished'}`,
-        result.stdout ? `Output:\n${result.stdout}` : '',
-        result.compile_output ? `Compilation Error:\n${result.compile_output}` : '',
-        result.stderr ? `Runtime Error:\n${result.stderr}` : '',
-        result.message ? `Message:\n${result.message}` : '',
+        `Status: ${result.status?.description || 'Finished'}`,
+        result.stdout ? `Output:\\n${result.stdout}` : '',
+        result.compile_output ? `Compilation Error:\\n${result.compile_output}` : '',
+        result.stderr ? `Runtime Error:\\n${result.stderr}` : '',
+        result.message ? `Message:\\n${result.message}` : '',
         result.time ? `Execution Time: ${result.time} seconds` : '',
         result.memory ? `Memory Used: ${result.memory} KB` : '',
       ].filter(Boolean);
-      setOutput(outputParts.length ? outputParts.join('\n\n') : 'Execution finished. The program did not produce any output.');
+
+      setOutput(
+        outputParts.length
+          ? outputParts.join('\\n\\n')
+          : 'Execution finished. The program did not produce any output.'
+      );
       setHasRunAttempt(true);
     } catch (error: any) {
-      setOutput(error?.message || 'Unable to connect to the compiler. Check your internet connection.');
+      setOutput(
+        error?.message ||
+        'Unable to connect to the compiler. Please check your internet connection and try again.'
+      );
       setHasRunAttempt(true);
     } finally {
       setIsRunning(false);
