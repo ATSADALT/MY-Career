@@ -14,24 +14,42 @@ const BRANCHES = [
     name: 'Civil Engineering',
     icon: '🏗️',
     color: '#0F766E',
+    description: 'Construction, structures and infrastructure',
   },
   {
     id: 'mech',
     name: 'Mechanical Engineering',
     icon: '⚙️',
     color: '#B45309',
+    description: 'Machines, manufacturing and thermal systems',
   },
   {
     id: 'eee',
     name: 'Electrical & Electronics Engineering',
     icon: '⚡',
     color: '#7C3AED',
+    description: 'Electrical machines and power systems',
   },
   {
     id: 'ece',
     name: 'Electronics & Communication Engineering',
     icon: '📡',
     color: '#0369A1',
+    description: 'Electronics, communication and embedded systems',
+  },
+  {
+    id: 'cse',
+    name: 'Computer Science & Engineering (General)',
+    icon: '💻',
+    color: '#2563EB',
+    description: 'Programming, software and computer systems',
+  },
+  {
+    id: 'it',
+    name: 'Information Technology',
+    icon: '🌐',
+    color: '#0891B2',
+    description: 'Web, databases, networks and IT solutions',
   },
 ];
 
@@ -52,12 +70,14 @@ export default function TechnicalBranchesScreen() {
     <ScrollView
       style={styles.screen}
       contentContainerStyle={styles.container}
+      showsVerticalScrollIndicator={false}
     >
       <TouchableOpacity
         style={styles.back}
         onPress={() =>
           router.canGoBack() ? router.back() : router.replace('/')
         }
+        activeOpacity={0.8}
       >
         <Text style={styles.backText}>← Back</Text>
       </TouchableOpacity>
@@ -68,7 +88,8 @@ export default function TechnicalBranchesScreen() {
 
       <Text style={styles.sub}>
         Choose your engineering branch to explore semester-wise
-        subjects, textbooks, important topics and previous question papers.
+        subjects, learning materials, important topics,
+        practice questions and previous question papers.
       </Text>
 
       <View style={styles.grid}>
@@ -76,22 +97,66 @@ export default function TechnicalBranchesScreen() {
           <TouchableOpacity
             key={branch.id}
             onPress={() => selectBranch(branch)}
-            style={styles.branchCard}
+            style={[
+              styles.branchCard,
+              { borderTopColor: branch.color },
+            ]}
             activeOpacity={0.8}
           >
-            <Text style={styles.branchIcon}>{branch.icon}</Text>
+            <View
+              style={[
+                styles.iconContainer,
+                { backgroundColor: `${branch.color}15` },
+              ]}
+            >
+              <Text style={styles.branchIcon}>{branch.icon}</Text>
+            </View>
 
             <Text
-              style={[styles.branchName, { color: branch.color }]}
+              style={[
+                styles.branchName,
+                { color: branch.color },
+              ]}
             >
               {branch.id.toUpperCase()}
             </Text>
 
-            <Text style={styles.branchSub}>{branch.name}</Text>
+            <Text style={styles.branchSub}>
+              {branch.name}
+            </Text>
 
-            <Text style={styles.chooseText}>Select branch →</Text>
+            <Text style={styles.description}>
+              {branch.description}
+            </Text>
+
+            <View
+              style={[
+                styles.chooseButton,
+                { backgroundColor: `${branch.color}12` },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.chooseText,
+                  { color: branch.color },
+                ]}
+              >
+                Explore branch →
+              </Text>
+            </View>
           </TouchableOpacity>
         ))}
+      </View>
+
+      <View style={styles.infoCard}>
+        <Text style={styles.infoTitle}>
+          📚 Your Engineering Learning Hub
+        </Text>
+        <Text style={styles.infoText}>
+          Explore all eight semesters, subject-wise learning
+          content, important questions and exam preparation
+          resources.
+        </Text>
       </View>
 
       <Text style={styles.footer}>
@@ -141,7 +206,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 20,
     marginTop: 8,
-    marginBottom: 20,
+    marginBottom: 22,
   },
   grid: {
     flexDirection: 'row',
@@ -150,40 +215,81 @@ const styles = StyleSheet.create({
   },
   branchCard: {
     width: '48%',
-    minHeight: 170,
+    minHeight: 225,
     backgroundColor: '#FFFFFF',
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: '#E2E8F0',
+    borderTopWidth: 4,
     borderRadius: 16,
-    padding: 15,
-    marginBottom: 12,
+    padding: 12,
+    marginBottom: 14,
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+  },
+  iconContainer: {
+    width: 54,
+    height: 54,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
+    marginBottom: 8,
   },
   branchIcon: {
-    fontSize: 32,
+    fontSize: 30,
   },
   branchName: {
-    fontSize: 19,
+    fontSize: 18,
     fontWeight: '900',
-    marginTop: 8,
+    marginTop: 4,
   },
   branchSub: {
     fontSize: 11,
-    color: '#64748B',
+    fontWeight: '700',
+    color: '#334155',
     textAlign: 'center',
     marginTop: 5,
+    lineHeight: 16,
+  },
+  description: {
+    fontSize: 10,
+    color: '#64748B',
+    textAlign: 'center',
+    marginTop: 7,
+    lineHeight: 15,
+  },
+  chooseButton: {
+    borderRadius: 9,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    marginTop: 'auto',
+    width: '100%',
+    alignItems: 'center',
   },
   chooseText: {
     fontSize: 11,
-    color: '#4F46E5',
     fontWeight: '800',
-    marginTop: 12,
+  },
+  infoCard: {
+    backgroundColor: '#EEF2FF',
+    borderRadius: 15,
+    padding: 16,
+    marginTop: 8,
+  },
+  infoTitle: {
+    fontSize: 14,
+    fontWeight: '900',
+    color: '#312E81',
+  },
+  infoText: {
+    fontSize: 12,
+    color: '#475569',
+    lineHeight: 19,
+    marginTop: 7,
   },
   footer: {
     textAlign: 'center',
     color: '#94A3B8',
     fontSize: 11,
-    marginTop: 20,
+    marginTop: 22,
   },
 });
