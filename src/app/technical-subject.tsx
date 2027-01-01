@@ -33,9 +33,6 @@ export default function TechnicalSubjectScreen() {
   const subject = getParam(params.subject) || '';
 
   const [activeTab, setActiveTab] = useState<TabType>('topics');
-  const [expandedChapter, setExpandedChapter] = useState<string | null>(
-    null
-  );
   const [selectedAnswers, setSelectedAnswers] = useState<
     Record<string, string>
   >({});
@@ -248,116 +245,48 @@ export default function TechnicalSubjectScreen() {
 
         {activeTab === 'topics' && (
           <View>
-            {content.chapters.map((chapter, index) => {
-              const isExpanded = expandedChapter === chapter.id;
-
-              return (
-                <View key={chapter.id} style={styles.chapterCard}>
-                  <TouchableOpacity
-                    style={styles.chapterHeader}
-                    onPress={() =>
-                      setExpandedChapter(
-                        isExpanded ? null : chapter.id
-                      )
-                    }
-                  >
-                    <View style={styles.chapterNumber}>
-                      <Text style={styles.chapterNumberText}>
-                        {index + 1}
-                      </Text>
-                    </View>
-
-                    <View style={styles.chapterHeadingContainer}>
-                      <Text style={styles.chapterTitle}>
-                        {chapter.title}
-                      </Text>
-
-                      <Text style={styles.chapterDescription}>
-                        {chapter.description}
-                      </Text>
-
-                      <Text style={styles.importance}>
-                        Importance: {chapter.importance}
-                      </Text>
-                    </View>
-
-                    <Text style={styles.expandIcon}>
-                      {isExpanded ? '−' : '+'}
+            {content.chapters.map((chapter, index) => (
+              <View key={chapter.id} style={styles.chapterCard}>
+                <TouchableOpacity
+                  style={styles.chapterHeader}
+                  activeOpacity={0.75}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/technical-unit',
+                      params: {
+                        branch,
+                        branchName,
+                        semester,
+                        subject,
+                        chapterId: chapter.id,
+                      },
+                    } as never)
+                  }
+                >
+                  <View style={styles.chapterNumber}>
+                    <Text style={styles.chapterNumberText}>
+                      {index + 1}
                     </Text>
-                  </TouchableOpacity>
+                  </View>
 
-                  {isExpanded && (
-                    <View style={styles.chapterBody}>
-                      {chapter.topics.map((topic) => (
-                        <View key={topic.id} style={styles.topicCard}>
-                          <Text style={styles.topicTitle}>
-                            {topic.title}
-                          </Text>
+                  <View style={styles.chapterHeadingContainer}>
+                    <Text style={styles.chapterTitle}>
+                      {chapter.title}
+                    </Text>
 
-                          <Text style={styles.topicExplanation}>
-                            {topic.explanation}
-                          </Text>
+                    <Text style={styles.chapterDescription}>
+                      {chapter.description}
+                    </Text>
 
-                          <Text style={styles.subHeading}>
-                            Key Points
-                          </Text>
+                    <Text style={styles.importance}>
+                      Importance: {chapter.importance}
+                    </Text>
+                  </View>
 
-                          {topic.keyPoints.map((point, pointIndex) => (
-                            <Text
-                              key={`${topic.id}-point-${pointIndex}`}
-                              style={styles.bulletText}
-                            >
-                              • {point}
-                            </Text>
-                          ))}
-
-                          {!!topic.formulas?.length && (
-                            <>
-                              <Text style={styles.subHeading}>
-                                Important Formulas
-                              </Text>
-
-                              {topic.formulas.map((formula, formulaIndex) => (
-                                <View
-                                  key={`${topic.id}-formula-${formulaIndex}`}
-                                  style={styles.formulaBox}
-                                >
-                                  <Text style={styles.formulaText}>
-                                    {formula}
-                                  </Text>
-                                </View>
-                              ))}
-                            </>
-                          )}
-
-                          {!!topic.example && (
-                            <>
-                              <Text style={styles.subHeading}>
-                                Example
-                              </Text>
-                              <Text style={styles.topicExplanation}>
-                                {topic.example}
-                              </Text>
-                            </>
-                          )}
-
-                          {!!topic.practicalApplication && (
-                            <>
-                              <Text style={styles.subHeading}>
-                                Practical Application
-                              </Text>
-                              <Text style={styles.applicationText}>
-                                {topic.practicalApplication}
-                              </Text>
-                            </>
-                          )}
-                        </View>
-                      ))}
-                    </View>
-                  )}
-                </View>
-              );
-            })}
+                  <Text style={styles.expandIcon}>→</Text>
+                </TouchableOpacity>
+              </View>
+            ))}
           </View>
         )}
 
