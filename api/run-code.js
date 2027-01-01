@@ -1,5 +1,5 @@
 // Vercel serverless function: POST /api/run-code
-export default async function handler(req, res) {
+module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
     return res.status(405).json({ error: 'Method not allowed.' });
@@ -7,14 +7,8 @@ export default async function handler(req, res) {
 
   const { source_code, language_id, stdin = '' } = req.body || {};
 
-  if (
-    typeof source_code !== 'string' ||
-    !source_code.trim() ||
-    !Number.isInteger(language_id)
-  ) {
-    return res.status(400).json({
-      error: 'Valid source code and language ID are required.',
-    });
+  if (typeof source_code !== 'string' || !source_code.trim() || !Number.isInteger(language_id)) {
+    return res.status(400).json({ error: 'Valid source code and language ID are required.' });
   }
 
   try {
@@ -48,4 +42,4 @@ export default async function handler(req, res) {
       error: 'The compiler service could not be reached. Please try again shortly.',
     });
   }
-}
+};
