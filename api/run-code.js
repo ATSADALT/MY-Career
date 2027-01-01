@@ -1,45 +1,134 @@
+
 // Vercel serverless function: POST /api/run-code
+
 module.exports = async function handler(req, res) {
+  res.setHeader('Content-Type', 'application/json');
+  res.setHeader('Cache-Control', 'no-store');
+
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
-    return res.status(405).json({ error: 'Method not allowed.' });
+    return res.status(405).json({
+      error: 'Method not allowed.',
+    });
   }
 
-  const { source_code, language_id, stdin = '' } = req.body || {};
+  const {
+    source_code,
+    language_id,
+    stdin = '',
+  } = req.body || {};
 
-  if (typeof source_code !== 'string' || !source_code.trim() || !Number.isInteger(language_id)) {
-    return res.status(400).json({ error: 'Valid source code and language ID are required.' });
+  if (
+    typeof source_code !== 'string' ||
+    !source_code.trim() ||
+    !Number.isInteger(language_id) ||
+    typeof stdin !== 'string'
+  ) {
+    return res.status(400).json({
+      error: 'Valid source code, language ID and input are required.',
+    });
   }
+
+  // Limit unusually large submissions.
+  if (source_code.length > 50000 || stdin.length > 10000) {
+    return res.status(413).json({
+      error: 'Code or input is too large.',
+    });
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 7000);
 
   try {
-    const upstream = await fetch(
-      'https://ce.judge0.com/submissions?base64_encoded=false&wait=true',
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ source_code, language_id, stdin }),
-      }
-    );
+    let upstream;
+    let raw = '';
 
-    const raw = await upstream.text();
-    let result;
-    try {
-      result = raw ? JSON.parse(raw) : {};
-    } catch {
-      result = { message: raw };
+    // Retry once for temporary gateway/server errors.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        upstream = await fetch(
+          'https://ce.judge0.com/submissions?base64_encoded=false&wait=true',
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Accept: 'application/json',
+            },
+            body: JSON.stringify({
+              source_code,
+              language_id,
+              stdin,
+            }),
+            signal: controller.signal,
+          }
+        );
+
+        raw = await upstream.text();
+
+        if (
+          upstream.ok ||
+          ![502, 503, 504].includes(upstream.status) ||
+          attempt === 1
+        ) {
+          break;
+        }
+
+        await new Promise(resolve => setTimeout(resolve, 400));
+      } catch (error) {
+        if (error.name === 'AbortError') {
+          throw error;
+        }
+
+        if (attempt === 1) {
+          throw error;
+        }
+      }
     }
 
-    if (!upstream.ok) {
-      return res.status(upstream.status).json({
-        error: result.message || result.error || `Judge0 returned HTTP ${upstream.status}.`,
+    let result;
+
+    try {
+      result = JSON.parse(raw);
+    } catch {
+      result = null;
+    }
+
+    // Never expose Cloudflare HTML as program output.
+    if (!result || typeof result !== 'object' || Array.isArray(result)) {
+      return res.status(503).json({
+        error: 'The online compiler is temporarily unavailable. Please try again shortly.',
+        status: 'compiler_unavailable',
+      });
+    }
+
+    if (!upstream || !upstream.ok) {
+      return res.status(503).json({
+        error:
+          result.message ||
+          result.error ||
+          'The compiler service is temporarily unavailable.',
+        status: 'compiler_error',
       });
     }
 
     return res.status(200).json(result);
+
   } catch (error) {
-    console.error('Judge0 request failed:', error);
+    console.error('Compiler request failed:', error.message);
+
+    if (error.name === 'AbortError') {
+      return res.status(504).json({
+        error: 'Compiler request timed out. Please try again.',
+        status: 'timeout',
+      });
+    }
+
     return res.status(502).json({
-      error: 'The compiler service could not be reached. Please try again shortly.',
+      error: 'Unable to connect to the compiler. Please try again later.',
+      status: 'connection_error',
     });
+
+  } finally {
+    clearTimeout(timeout);
   }
 };
