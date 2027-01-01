@@ -1,5 +1,5 @@
 
-// Vercel serverless function: POST /api/run-code
+ // Vercel serverless function: POST /api/run-code
 
 module.exports = async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json');
@@ -29,7 +29,6 @@ module.exports = async function handler(req, res) {
     });
   }
 
-  // Limit unusually large submissions.
   if (source_code.length > 50000 || stdin.length > 10000) {
     return res.status(413).json({
       error: 'Code or input is too large.',
@@ -43,7 +42,6 @@ module.exports = async function handler(req, res) {
     let upstream;
     let raw = '';
 
-    // Retry once for temporary gateway/server errors.
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         upstream = await fetch(
@@ -74,6 +72,7 @@ module.exports = async function handler(req, res) {
         }
 
         await new Promise(resolve => setTimeout(resolve, 400));
+
       } catch (error) {
         if (error.name === 'AbortError') {
           throw error;
@@ -93,15 +92,32 @@ module.exports = async function handler(req, res) {
       result = null;
     }
 
-    // Never expose Cloudflare HTML as program output.
-    if (!result || typeof result !== 'object' || Array.isArray(result)) {
+    // Reject invalid or HTML responses.
+    if (
+      !result ||
+      typeof result !== 'object' ||
+      Array.isArray(result)
+    ) {
+      console.error('Invalid Judge0 response:', {
+        status: upstream?.status,
+        contentType: upstream?.headers?.get('content-type'),
+        response: raw.slice(0, 1000),
+      });
+
       return res.status(503).json({
         error: 'The online compiler is temporarily unavailable. Please try again shortly.',
         status: 'compiler_unavailable',
       });
     }
 
+    // Log actual Judge0 errors for diagnosis.
     if (!upstream || !upstream.ok) {
+      console.error('Judge0 diagnostic:', {
+        status: upstream?.status,
+        contentType: upstream?.headers?.get('content-type'),
+        response: raw.slice(0, 1000),
+      });
+
       return res.status(503).json({
         error:
           result.message ||
