@@ -1,13 +1,13 @@
 
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
-    Pressable,
-    SafeAreaView,
-    ScrollView,
-    StatusBar,
-    StyleSheet,
-    Text,
-    View,
+  Pressable,
+  SafeAreaView,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  View,
 } from 'react-native';
 
 export default function TechnicalSemestersScreen() {
@@ -29,8 +29,19 @@ export default function TechnicalSemestersScreen() {
     { id: '4-2', name: 'Fourth Year - Second Semester' },
   ];
 
-  const selectedBranch = branch || 'civil';
-  const selectedBranchName = branchName || 'Civil Engineering';
+  const selectedBranch = String(branch || 'civil').toLowerCase();
+
+  const branchNames: Record<string, string> = {
+    civil: 'Civil Engineering',
+    mech: 'Mechanical Engineering',
+    eee: 'Electrical & Electronics Engineering',
+    ece: 'Electronics & Communication Engineering',
+  };
+
+  const selectedBranchName =
+    String(branchName || '') ||
+    branchNames[selectedBranch] ||
+    'Engineering';
 
   const openSemester = (semester: string) => {
     router.push({
@@ -100,7 +111,6 @@ export default function TechnicalSemestersScreen() {
             </Pressable>
           ))}
 
-          {/* Branch Skills Button */}
           <Pressable
             onPress={openBranchSkills}
             style={({ pressed }) => [

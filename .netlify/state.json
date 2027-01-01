@@ -1,0 +1,21 @@
+{
+	"dbConnectionString": "postgres://postgres@localhost:53006/postgres",
+	"geolocation": {
+		"data": {
+			"city": "Hyderabad",
+			"country": {
+				"code": "IN",
+				"name": "India"
+			},
+			"subdivision": {
+				"code": "TS",
+				"name": "Telangana"
+			},
+			"timezone": "Asia/Kolkata",
+			"latitude": 17.3843,
+			"longitude": 78.4583,
+			"postalCode": "500001"
+		},
+		"timestamp": 1798195877704
+	}
+}
